@@ -1,3 +1,11 @@
+> ⚠️ **本文件已廢棄（Superseded）。**
+> 本文描述的是早期設計：把 PSP 設想為 TTRPG 風格的「**Professional Skill Points**」屬性系統（Energy / Focus / Wisdom / Charm / Luck + 進修動作 + 職業階梯）。
+> 實際實作走的是另一條路線——PSP 代表「**Personal Software Process**」，是只在 `software_developer_psp` 職業啟用的軟體開發流程追蹤系統（productivity / quality score、defect rate、consulting income）。
+> 現行規格請見 [`SimLifeGame.md`](./SimLifeGame.md)；實作位於 `game.js` 的 `initializeProfession`、`addPSPButton`、`showPSPDashboard`、`executePSPCommand`。
+> 本文保留作為設計演進記錄，請勿據此實作功能。
+
+---
+
 # 兒童理財遊戲 — 角色能力與專業技能點 (PSP) 系統設計
 
 ## 1. Base Stats 概覽

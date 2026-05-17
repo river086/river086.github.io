@@ -135,19 +135,13 @@ class SimLifeGame {
         this.log(`Welcome to Life Simulator! You are a 24-year-old ${profession.title} with $500 and a dream.`, 'info');
         this.log(`Your starting salary: $${this.gameState.grossAnnual.toFixed(0)}/year`, 'info');
         
-        // PSP System logging and UI setup
-        console.log('DEBUG: startGame - checking PSP system:', this.gameState.pspSystem);
-        console.log('DEBUG: startGame - profession ID:', this.gameState.professionId);
         if (this.gameState.pspSystem) {
-            console.log('DEBUG: PSP system found, adding logs and button');
             this.log('🔧 PSP System Initialized!', 'success');
             this.log('📊 Personal Software Process tracking enabled', 'info');
             this.log(`Initial Productivity Score: ${this.gameState.pspSystem.productivityScore}/100`, 'info');
             this.log(`Initial Quality Score: ${this.gameState.pspSystem.qualityScore}/100`, 'info');
             this.log('Available PSP commands: psp dashboard, psp project create, psp consult', 'info');
             this.addPSPButton();
-        } else {
-            console.log('DEBUG: No PSP system found, skipping PSP setup');
         }
         
         this.log('Use the "End Turn" button to advance to the next month.', 'info');
@@ -175,9 +169,7 @@ class SimLifeGame {
         }
         
         // Initialize PSP System for PSP Software Developer
-        console.log('DEBUG: Initializing profession:', professionId);
         if (professionId === 'software_developer_psp') {
-            console.log('DEBUG: PSP profession detected, initializing PSP system');
             this.gameState.pspSystem = {
                 enabled: true,
                 totalProjects: 0,
@@ -191,9 +183,6 @@ class SimLifeGame {
                 consultingIncome: 0,
                 lastConsultingMonth: 0
             };
-            console.log('DEBUG: PSP system initialized:', this.gameState.pspSystem);
-        } else {
-            console.log('DEBUG: Not PSP profession, PSP system not initialized');
         }
     }
     
@@ -285,36 +274,38 @@ class SimLifeGame {
     processMonthlyFinances() {
         const netIncome = this.calculateNetIncome();
         let totalExpenses = this.gameState.fixedCosts;
-        
-        // Add loan payments
+
+        // Apply each loan's payment: cap the principal portion at the
+        // remaining balance so the final installment isn't overcharged.
         this.gameState.loans.forEach(loan => {
-            totalExpenses += loan.monthlyPayment;
+            const interest = loan.balance * loan.annualRate / 12;
+            const principalPaid = Math.min(loan.monthlyPayment - interest, loan.balance);
+            const actualPayment = interest + principalPaid;
+            loan.balance -= principalPaid;
+            totalExpenses += actualPayment;
         });
-        
+
         // Add car maintenance
         this.gameState.cars.forEach(car => {
             totalExpenses += car.maintenance;
         });
-        
+
         // Add property costs
         this.gameState.properties.forEach(property => {
             totalExpenses += property.maintenance;
         });
-        
+
         const netCashFlow = netIncome - totalExpenses;
         this.gameState.portfolio.cash += netCashFlow;
-        
+
         // Record monthly income and expenses
         this.recordCashFlow('income', netIncome, 'Monthly Salary', 'salary');
         this.recordCashFlow('expense', totalExpenses, 'Monthly Expenses', 'living');
-        
+
         this.log(`Monthly income: $${netIncome.toFixed(0)}, Expenses: $${totalExpenses.toFixed(0)}, Net: $${netCashFlow.toFixed(0)}`, 'info');
-        
-        // Update loan balances
-        this.gameState.loans = this.gameState.loans.filter(loan => {
-            loan.balance -= (loan.monthlyPayment - (loan.balance * loan.annualRate / 12));
-            return loan.balance > 0;
-        });
+
+        // Drop fully-paid loans (sub-cent balances treated as zero).
+        this.gameState.loans = this.gameState.loans.filter(loan => loan.balance > 0.005);
         
         // Check for negative cash streak
         if (this.gameState.portfolio.cash < 0) {
@@ -1452,13 +1443,6 @@ class SimLifeGame {
         this.professions = this.getEmbeddedProfessions();
         console.log('Loaded professions:', Object.keys(this.professions));
         console.log('Total profession count:', Object.keys(this.professions).length);
-        
-        // Debug: Check if PSP profession is loaded
-        if (this.professions['software_developer_psp']) {
-            console.log('DEBUG: PSP profession loaded successfully:', this.professions['software_developer_psp'].title);
-        } else {
-            console.log('DEBUG: PSP profession NOT found in loaded professions');
-        }
     }
     
     getEmbeddedProfessions() {
@@ -2142,59 +2126,49 @@ class SimLifeGame {
     
     // PSP System Methods
     addPSPButton() {
-        console.log('DEBUG: addPSPButton called');
-        // Find the game controls area and add PSP Dashboard button
-        // Look for the Game Controls panel specifically
         const gamePanels = document.querySelectorAll('.game-panel');
         let controlsArea = null;
-        
+
         gamePanels.forEach(panel => {
             const header = panel.querySelector('h3');
             if (header && header.textContent.includes('Game Controls')) {
                 controlsArea = panel;
-                console.log('DEBUG: Found Game Controls panel');
             }
         });
-        
+
         if (!controlsArea) {
-            console.log('DEBUG: Game Controls panel not found, trying alternative selectors');
             controlsArea = document.querySelector('.game-controls') || document.querySelector('.controls-container');
         }
-        
-        if (controlsArea) {
-            console.log('DEBUG: Found controls area, adding PSP button');
-            const pspButton = document.createElement('button');
-            pspButton.className = 'btn psp-dashboard-btn';
-            pspButton.innerHTML = '📊 PSP Dashboard';
-            pspButton.style.cssText = `
-                background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-                color: white;
-                border: none;
-                border-radius: 8px;
-                padding: 10px 16px;
-                margin: 5px;
-                font-weight: bold;
-                cursor: pointer;
-                transition: all 0.3s ease;
-                box-shadow: 0 4px 15px rgba(102, 126, 234, 0.3);
-            `;
-            
-            pspButton.addEventListener('click', () => this.showPSPDashboard());
-            pspButton.addEventListener('mouseenter', function() {
-                this.style.transform = 'translateY(-2px)';
-                this.style.boxShadow = '0 6px 20px rgba(102, 126, 234, 0.4)';
-            });
-            pspButton.addEventListener('mouseleave', function() {
-                this.style.transform = 'translateY(0)';
-                this.style.boxShadow = '0 4px 15px rgba(102, 126, 234, 0.3)';
-            });
-            
-            controlsArea.appendChild(pspButton);
-            console.log('DEBUG: PSP button added successfully');
-        } else {
-            console.log('DEBUG: Could not find controls area to add PSP button');
-            console.log('DEBUG: Available elements:', document.querySelectorAll('.game-panel').length, 'game panels found');
-        }
+
+        if (!controlsArea) return;
+
+        const pspButton = document.createElement('button');
+        pspButton.className = 'btn psp-dashboard-btn';
+        pspButton.textContent = '📊 PSP Dashboard';
+        pspButton.style.cssText = `
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            padding: 10px 16px;
+            margin: 5px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(102, 126, 234, 0.3);
+        `;
+
+        pspButton.addEventListener('click', () => this.showPSPDashboard());
+        pspButton.addEventListener('mouseenter', function() {
+            this.style.transform = 'translateY(-2px)';
+            this.style.boxShadow = '0 6px 20px rgba(102, 126, 234, 0.4)';
+        });
+        pspButton.addEventListener('mouseleave', function() {
+            this.style.transform = 'translateY(0)';
+            this.style.boxShadow = '0 4px 15px rgba(102, 126, 234, 0.3)';
+        });
+
+        controlsArea.appendChild(pspButton);
     }
     
     showPSPDashboard() {
