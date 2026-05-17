@@ -1,4 +1,4 @@
-import { createSignal, createMemo } from 'solid-js';
+import { createSignal, createMemo, createRoot } from 'solid-js';
 import type { GameState, GameCommand } from '../domain/types';
 import { reduce, initialState } from '../domain/reducer';
 import { handleCommand } from '../domain/commands';
@@ -7,94 +7,124 @@ import {
   stockPrice, cryptoPrice, carCurrentValue, propertyCurrentValue, monthsBetween,
 } from '../domain/pricing';
 
-const [state, setState] = createSignal<GameState>(initialState);
-const [eventCount, setEventCount] = createSignal(0);
+// All module-level reactivity lives inside createRoot so HMR re-evaluation
+// can dispose the previous computations cleanly. Without the root, Solid
+// warns: "computations created outside a createRoot or render will never
+// be disposed" — leaks accumulate across hot reloads in dev.
+const store = createRoot(() => {
+  const [state, setState] = createSignal<GameState>(initialState);
+  const [eventCount, setEventCount] = createSignal(0);
 
-export const gameState = state;
-export const totalEvents = eventCount;
+  let initialized = false;
 
-let initialized = false;
-
-// Rebuild state by replaying the event log. This is the core payoff of
-// event sourcing: save = persist the log, load = replay through reducer.
-// Idempotent — safe to call once at boot.
-export async function initStore(): Promise<void> {
-  if (initialized) return;
-  initialized = true;
-  const events = await loadAllEvents();
-  if (events.length === 0) return;
-  let s = initialState;
-  for (const ev of events) {
-    s = reduce(s, ev);
+  async function initStore(): Promise<void> {
+    if (initialized) return;
+    initialized = true;
+    const events = await loadAllEvents();
+    if (events.length === 0) return;
+    let s = initialState;
+    for (const ev of events) {
+      s = reduce(s, ev);
+    }
+    setState(s);
+    setEventCount(events.length);
   }
-  setState(s);
-  setEventCount(events.length);
-}
 
-export async function resetGame(): Promise<void> {
-  await clearEvents();
-  setState(initialState);
-  setEventCount(0);
-}
-
-export function dispatch(command: GameCommand): void {
-  const current = state();
-  const events = handleCommand(current, command);
-  if (events.length === 0) return; // command rejected by handler
-  let next = current;
-  for (const ev of events) {
-    next = reduce(next, ev);
-    void appendEvent(ev);
+  async function resetGame(): Promise<void> {
+    await clearEvents();
+    setState(initialState);
+    setEventCount(0);
   }
-  setState(next);
-  setEventCount(c => c + events.length);
-}
 
-// Derived selectors — each only re-runs when its inputs change.
-
-export const stockValue = createMemo(() => {
-  const s = state();
-  let v = 0;
-  for (const [symbol, shares] of Object.entries(s.portfolio.stocks)) {
-    v += shares * stockPrice(symbol, s.currentYear, s.currentMonth);
+  function dispatch(command: GameCommand): void {
+    const current = state();
+    const events = handleCommand(current, command);
+    if (events.length === 0) return; // command rejected by handler
+    let next = current;
+    for (const ev of events) {
+      next = reduce(next, ev);
+      void appendEvent(ev);
+    }
+    setState(next);
+    setEventCount(c => c + events.length);
   }
-  return v;
+
+  // Derived selectors — each only re-runs when its inputs change.
+
+  const stockValue = createMemo(() => {
+    const s = state();
+    let v = 0;
+    for (const [symbol, shares] of Object.entries(s.portfolio.stocks)) {
+      v += shares * stockPrice(symbol, s.currentYear, s.currentMonth);
+    }
+    return v;
+  });
+
+  const cryptoValue = createMemo(() => {
+    const s = state();
+    let v = 0;
+    for (const [symbol, units] of Object.entries(s.portfolio.crypto)) {
+      v += units * cryptoPrice(symbol, s.currentYear, s.currentMonth);
+    }
+    return v;
+  });
+
+  const carValue = createMemo(() => {
+    const s = state();
+    return s.cars.reduce((sum, c) => {
+      const months = monthsBetween(c.purchasedAt.year, c.purchasedAt.month, s.currentYear, s.currentMonth);
+      return sum + carCurrentValue(c.purchasePrice, months);
+    }, 0);
+  });
+
+  const propertyValue = createMemo(() => {
+    const s = state();
+    return s.properties.reduce((sum, p) => {
+      const months = monthsBetween(p.purchasedAt.year, p.purchasedAt.month, s.currentYear, s.currentMonth);
+      return sum + propertyCurrentValue(p.purchasePrice, months);
+    }, 0);
+  });
+
+  const totalLoans = createMemo(() => {
+    return state().loans.reduce((sum, l) => sum + l.balance, 0);
+  });
+
+  const netWorth = createMemo(() => {
+    const s = state();
+    return s.portfolio.cash + s.portfolio.bank + stockValue() + cryptoValue() + carValue() + propertyValue() - totalLoans();
+  });
+
+  const monthlyLoanPayments = createMemo(() => {
+    return state().loans.reduce((sum, l) => sum + l.monthlyPayment, 0);
+  });
+
+  return {
+    gameState: state,
+    totalEvents: eventCount,
+    initStore,
+    resetGame,
+    dispatch,
+    stockValue,
+    cryptoValue,
+    carValue,
+    propertyValue,
+    totalLoans,
+    netWorth,
+    monthlyLoanPayments,
+  };
 });
 
-export const cryptoValue = createMemo(() => {
-  const s = state();
-  let v = 0;
-  for (const [symbol, units] of Object.entries(s.portfolio.crypto)) {
-    v += units * cryptoPrice(symbol, s.currentYear, s.currentMonth);
-  }
-  return v;
-});
-
-export const carValue = createMemo(() => {
-  const s = state();
-  return s.cars.reduce((sum, c) => {
-    const months = monthsBetween(c.purchasedAt.year, c.purchasedAt.month, s.currentYear, s.currentMonth);
-    return sum + carCurrentValue(c.purchasePrice, months);
-  }, 0);
-});
-
-export const propertyValue = createMemo(() => {
-  const s = state();
-  return s.properties.reduce((sum, p) => {
-    const months = monthsBetween(p.purchasedAt.year, p.purchasedAt.month, s.currentYear, s.currentMonth);
-    return sum + propertyCurrentValue(p.purchasePrice, months);
-  }, 0);
-});
-
-export const totalLoans = createMemo(() => {
-  return state().loans.reduce((sum, l) => sum + l.balance, 0);
-});
-
-export const netWorth = createMemo(() => {
-  const s = state();
-  return s.portfolio.cash + s.portfolio.bank + stockValue() + cryptoValue() + carValue() + propertyValue() - totalLoans();
-});
-
-export const monthlyLoanPayments = createMemo(() => {
-  return state().loans.reduce((sum, l) => sum + l.monthlyPayment, 0);
-});
+export const {
+  gameState,
+  totalEvents,
+  initStore,
+  resetGame,
+  dispatch,
+  stockValue,
+  cryptoValue,
+  carValue,
+  propertyValue,
+  totalLoans,
+  netWorth,
+  monthlyLoanPayments,
+} = store;
