@@ -32,6 +32,8 @@ export const initialState: GameState = {
   pspSystem: null,
   eventCooldowns: {},
   recentLog: [],
+  yearHistory: [],
+  achievements: [],
   gameOver: false,
 };
 
@@ -357,6 +359,16 @@ export function reduce(state: GameState, event: GameEvent): GameState {
         },
         recentLog: pushLog(state, { timestamp: event.timestamp, text: `💰 PSP consulting +${fmt$(event.amount)}`, kind: 'income' }),
       } : state;
+
+    case 'YearEnded':
+      return {
+        ...state,
+        yearHistory: [...state.yearHistory, event.snapshot],
+        achievements: [...state.achievements, ...event.newAchievements],
+        recentLog: event.newAchievements.length > 0
+          ? pushLog(state, { timestamp: event.timestamp, text: `🏆 ${event.newAchievements.length} new achievement${event.newAchievements.length > 1 ? 's' : ''}`, kind: 'info' })
+          : state.recentLog,
+      };
 
     case 'GameOver':
       return {

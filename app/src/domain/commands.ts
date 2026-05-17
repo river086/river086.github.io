@@ -12,6 +12,28 @@ import {
   stockPrice, cryptoPrice, CRYPTO_FEE_RATE,
   carCurrentValue, propertyCurrentValue, monthsBetween,
 } from './pricing';
+import { checkNewAchievements } from './milestones';
+
+// Net worth computed from any state (for snapshots, milestone tests).
+export function computeNetWorth(state: GameState): number {
+  let v = state.portfolio.cash + state.portfolio.bank;
+  for (const [symbol, shares] of Object.entries(state.portfolio.stocks)) {
+    v += shares * stockPrice(symbol, state.currentYear, state.currentMonth);
+  }
+  for (const [symbol, units] of Object.entries(state.portfolio.crypto)) {
+    v += units * cryptoPrice(symbol, state.currentYear, state.currentMonth);
+  }
+  for (const car of state.cars) {
+    const m = monthsBetween(car.purchasedAt.year, car.purchasedAt.month, state.currentYear, state.currentMonth);
+    v += carCurrentValue(car.purchasePrice, m);
+  }
+  for (const property of state.properties) {
+    const m = monthsBetween(property.purchasedAt.year, property.purchasedAt.month, state.currentYear, state.currentMonth);
+    v += propertyCurrentValue(property.purchasePrice, m);
+  }
+  for (const loan of state.loans) v -= loan.balance;
+  return v;
+}
 
 const NON_PROFESSION_FIXED_COSTS = 390 + 20;
 const NEGATIVE_CASH_STREAK_LIMIT = 6;
@@ -202,6 +224,27 @@ function buildMonthlyCycle(state: GameState, now: number): GameEvent[] {
   }
 
   push({ type: 'MonthAdvanced', timestamp: now });
+
+  // If the month tick rolled over from December (state.currentMonth was 12),
+  // projected now sits at January of the next year. Emit YearEnded so the
+  // UI can show the annual review modal.
+  if (state.currentMonth === 12 && !projected.gameOver) {
+    const justEndedYear = projected.currentYear - 1;
+    const netWorth = computeNetWorth(projected);
+    const newAchievements = checkNewAchievements(projected, netWorth, projected.achievements);
+    push({
+      type: 'YearEnded',
+      snapshot: {
+        year: justEndedYear,
+        netWorth,
+        cash: projected.portfolio.cash,
+        happiness: projected.happiness,
+        grossAnnual: projected.grossAnnual,
+      },
+      newAchievements,
+      timestamp: now,
+    });
+  }
 
   if (projected.negativeCashStreak >= NEGATIVE_CASH_STREAK_LIMIT) {
     push({

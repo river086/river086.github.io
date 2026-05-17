@@ -84,6 +84,14 @@ export interface Portfolio {
   crypto: Record<string, number>;
 }
 
+export interface YearSnapshot {
+  year: number;
+  netWorth: number;
+  cash: number;
+  happiness: number;
+  grossAnnual: number;
+}
+
 export interface PspSystem {
   totalProjects: number;
   completedProjects: number;
@@ -113,6 +121,8 @@ export interface GameState {
   pspSystem: PspSystem | null;
   eventCooldowns: Record<string, number>;
   recentLog: LogEntry[];
+  yearHistory: YearSnapshot[];
+  achievements: string[];
   gameOver: false | { reason: string };
 }
 
@@ -153,6 +163,7 @@ export type GameEvent =
   | { type: 'PspTimeRecorded'; hours: number; timestamp: number }
   | { type: 'PspDefectsRecorded'; defects: number; loc: number; newDefectRate: number; newQualityScore: number; timestamp: number }
   | { type: 'PspConsultingPaid'; amount: number; timestamp: number }
+  | { type: 'YearEnded'; snapshot: YearSnapshot; newAchievements: string[]; timestamp: number }
   | { type: 'GameOver'; reason: string; timestamp: number };
 
 // Commands: player intents. May be rejected before becoming events.
