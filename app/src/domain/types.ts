@@ -62,7 +62,15 @@ export interface GameState {
   negativeCashStreak: number;
   loans: Loan[];
   portfolio: Portfolio;
+  eventCooldowns: Record<string, number>;
+  recentLog: LogEntry[];
   gameOver: false | { reason: string };
+}
+
+export interface LogEntry {
+  timestamp: number;
+  text: string;
+  kind: 'info' | 'income' | 'expense' | 'warning' | 'event' | 'gameover';
 }
 
 // Events: things that have happened. Stored in the event log.
@@ -79,8 +87,11 @@ export type GameEvent =
     }
   | { type: 'MonthAdvanced'; timestamp: number }
   | { type: 'SalaryPaid'; gross: number; net: number; timestamp: number }
+  | { type: 'FixedCostsPaid'; amount: number; timestamp: number }
   | { type: 'LoanPaymentApplied'; loanId: string; interest: number; principal: number; timestamp: number }
   | { type: 'LoanCleared'; loanId: string; timestamp: number }
+  | { type: 'EventCardDrawn'; cardId: string; description: string; cashImpact: number; happinessImpact: number; cooldown: number; timestamp: number }
+  | { type: 'RaiseApplied'; newAnnualSalary: number; timestamp: number }
   | { type: 'StockPurchased'; symbol: string; shares: number; pricePerShare: number; timestamp: number }
   | { type: 'StockSold'; symbol: string; shares: number; pricePerShare: number; timestamp: number }
   | { type: 'GameOver'; reason: string; timestamp: number };
