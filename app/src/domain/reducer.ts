@@ -6,6 +6,7 @@ export const initialState: GameState = {
   currentMonth: 1,
   professionId: null,
   grossAnnual: 0,
+  fixedCosts: 0,
   happiness: 100,
   negativeCashStreak: 0,
   loans: [],
@@ -20,6 +21,8 @@ export function reduce(state: GameState, event: GameEvent): GameState {
         ...state,
         professionId: event.profession,
         grossAnnual: event.startingSalary,
+        fixedCosts: event.fixedCosts,
+        loans: event.initialLoans,
       };
 
     case 'MonthAdvanced': {

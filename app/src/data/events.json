@@ -1,0 +1,62 @@
+[
+  {
+    "id": "travel_trip",
+    "category": "lifestyle",
+    "weight": 0.5,
+    "cooldown": 12,
+    "costRange": [300, 1000],
+    "effects": { "happiness": 8 },
+    "description": "Weekend getaway",
+    "detailedDescription": "You decide to take a spontaneous weekend trip to recharge and explore new places. The experience brings joy and creates lasting memories."
+  },
+  {
+    "id": "car_repair",
+    "category": "maintenance",
+    "weight": 0.8,
+    "cooldown": 6,
+    "costRange": [200, 800],
+    "effects": { "happiness": -3 },
+    "description": "Car needs repairs",
+    "detailedDescription": "Your car has developed mechanical issues that require immediate attention. The unexpected repair costs are frustrating but necessary for reliable transportation."
+  },
+  {
+    "id": "bonus",
+    "category": "income",
+    "weight": 0.3,
+    "cooldown": 24,
+    "costRange": [-2000, -500],
+    "effects": { "happiness": 5 },
+    "description": "Work bonus!",
+    "detailedDescription": "Your hard work and dedication have been recognized! Your employer rewards you with a performance bonus that boosts both your finances and morale."
+  },
+  {
+    "id": "medical_expense",
+    "category": "health",
+    "weight": 0.4,
+    "cooldown": 18,
+    "costRange": [150, 600],
+    "effects": { "happiness": -2 },
+    "description": "Medical checkup",
+    "detailedDescription": "You need to visit the doctor for a routine checkup or minor health issue. While it's important for your well-being, the medical costs add up."
+  },
+  {
+    "id": "friend_wedding",
+    "category": "social",
+    "weight": 0.2,
+    "cooldown": 36,
+    "costRange": [250, 500],
+    "effects": { "happiness": 6 },
+    "description": "Friend's wedding",
+    "detailedDescription": "A close friend is getting married and you're invited to celebrate! Between the gift, outfit, and travel expenses, it costs money but brings joy and strengthens friendships."
+  },
+  {
+    "id": "no_event",
+    "category": "none",
+    "weight": 2.0,
+    "cooldown": 0,
+    "costRange": [0, 0],
+    "effects": {},
+    "description": "Quiet month",
+    "detailedDescription": "Nothing significant happens this month. Sometimes life is just routine and peaceful."
+  }
+]

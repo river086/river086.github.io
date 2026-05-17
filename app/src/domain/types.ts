@@ -1,7 +1,38 @@
-export type ProfessionId =
-  | 'fast_food_worker'
-  | 'software_developer'
-  | 'software_developer_psp';
+export type ProfessionId = string;
+
+export interface ProfessionData {
+  title: string;
+  salaryRange: [number, number];
+  raise: number;
+  studentLoan: { principal: number; annualRate: number; termMonths: number };
+  fixedCosts: { food: number; housing: number };
+  usesPsp?: boolean;
+}
+
+export interface EventCard {
+  id: string;
+  category: string;
+  weight: number;
+  cooldown: number;
+  costRange: [number, number];
+  effects: { happiness?: number };
+  description: string;
+  detailedDescription: string;
+}
+
+export interface StockData {
+  name: string;
+  sector: string;
+  base: number;
+  trend: number;
+}
+
+export interface CryptoData {
+  name: string;
+  base: number;
+  trend: number;
+  startYear: number;
+}
 
 export interface Loan {
   id: string;
@@ -26,6 +57,7 @@ export interface GameState {
   currentMonth: number;
   professionId: ProfessionId | null;
   grossAnnual: number;
+  fixedCosts: number;
   happiness: number;
   negativeCashStreak: number;
   loans: Loan[];
@@ -37,7 +69,14 @@ export interface GameState {
 // Adding a new variant here breaks the reducer's exhaustive switch
 // at compile time — that's the design, not an inconvenience.
 export type GameEvent =
-  | { type: 'GameStarted'; profession: ProfessionId; startingSalary: number; timestamp: number }
+  | {
+      type: 'GameStarted';
+      profession: ProfessionId;
+      startingSalary: number;
+      fixedCosts: number;
+      initialLoans: Loan[];
+      timestamp: number;
+    }
   | { type: 'MonthAdvanced'; timestamp: number }
   | { type: 'SalaryPaid'; gross: number; net: number; timestamp: number }
   | { type: 'LoanPaymentApplied'; loanId: string; interest: number; principal: number; timestamp: number }
