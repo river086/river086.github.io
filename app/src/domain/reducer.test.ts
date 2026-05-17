@@ -169,6 +169,65 @@ describe('pricing', () => {
   });
 });
 
+describe('PSP system', () => {
+  function pspStarted(): GameState {
+    return reduce(initialState, {
+      type: 'GameStarted',
+      profession: 'software_developer_psp',
+      startingSalary: 120000,
+      fixedCosts: 3000,
+      initialLoans: [],
+      timestamp: 0,
+    });
+  }
+
+  it('GameStarted initializes pspSystem when profession.usesPsp', () => {
+    const state = pspStarted();
+    expect(state.pspSystem).not.toBeNull();
+    expect(state.pspSystem?.productivityScore).toBe(50);
+  });
+
+  it('GameStarted leaves pspSystem null for regular professions', () => {
+    const state = reduce(initialState, {
+      type: 'GameStarted', profession: 'software_dev', startingSalary: 100000,
+      fixedCosts: 3000, initialLoans: [], timestamp: 0,
+    });
+    expect(state.pspSystem).toBeNull();
+  });
+
+  it('PspTimeRecorded bumps productivity', () => {
+    const state = pspStarted();
+    const next = reduce(state, { type: 'PspTimeRecorded', hours: 10, timestamp: 1 });
+    expect(next.pspSystem?.totalHoursTracked).toBe(10);
+    expect(next.pspSystem?.productivityScore).toBeGreaterThan(state.pspSystem!.productivityScore);
+  });
+
+  it('PspConsult rejected when productivity below 70', () => {
+    const state = pspStarted();
+    expect(handleCommand(state, { type: 'PspConsult' })).toEqual([]);
+  });
+
+  it('PspConsult rejected when cooldown not yet elapsed', () => {
+    const state = pspStarted();
+    const ready: GameState = {
+      ...state,
+      pspSystem: { ...state.pspSystem!, productivityScore: 80, qualityScore: 70, monthsSinceLastConsult: 3 },
+    };
+    expect(handleCommand(ready, { type: 'PspConsult' })).toEqual([]);
+  });
+
+  it('PspConsult succeeds when requirements met + cooldown elapsed', () => {
+    const state = pspStarted();
+    const ready: GameState = {
+      ...state,
+      pspSystem: { ...state.pspSystem!, productivityScore: 80, qualityScore: 70, monthsSinceLastConsult: 99 },
+    };
+    const events = handleCommand(ready, { type: 'PspConsult' });
+    expect(events).toHaveLength(1);
+    expect(events[0]?.type).toBe('PspConsultingPaid');
+  });
+});
+
 describe('command rejections', () => {
   it('rejects BuyStock when cash insufficient', () => {
     const state: GameState = {

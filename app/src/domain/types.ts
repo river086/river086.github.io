@@ -84,6 +84,19 @@ export interface Portfolio {
   crypto: Record<string, number>;
 }
 
+export interface PspSystem {
+  totalProjects: number;
+  completedProjects: number;
+  totalTasks: number;
+  completedTasks: number;
+  totalHoursTracked: number;
+  productivityScore: number;
+  qualityScore: number;
+  defectRate: number;
+  consultingIncome: number;
+  monthsSinceLastConsult: number;
+}
+
 export interface GameState {
   ageYears: number;
   currentYear: number;
@@ -97,6 +110,7 @@ export interface GameState {
   cars: CarHolding[];
   properties: PropertyHolding[];
   portfolio: Portfolio;
+  pspSystem: PspSystem | null;
   eventCooldowns: Record<string, number>;
   recentLog: LogEntry[];
   gameOver: false | { reason: string };
@@ -134,6 +148,11 @@ export type GameEvent =
   | { type: 'PropertySold'; propertyId: string; salePrice: number; timestamp: number }
   | { type: 'PropertyMaintenancePaid'; propertyId: string; amount: number; timestamp: number }
   | { type: 'PropertyRentReceived'; propertyId: string; amount: number; timestamp: number }
+  | { type: 'PspProjectCreated'; projectName: string; timestamp: number }
+  | { type: 'PspTaskAdded'; title: string; estimateHours: number; timestamp: number }
+  | { type: 'PspTimeRecorded'; hours: number; timestamp: number }
+  | { type: 'PspDefectsRecorded'; defects: number; loc: number; newDefectRate: number; newQualityScore: number; timestamp: number }
+  | { type: 'PspConsultingPaid'; amount: number; timestamp: number }
   | { type: 'GameOver'; reason: string; timestamp: number };
 
 // Commands: player intents. May be rejected before becoming events.
@@ -150,4 +169,9 @@ export type GameCommand =
   | { type: 'BuyCar'; catalogId: string; financed: boolean }
   | { type: 'SellCar'; carId: string }
   | { type: 'BuyProperty'; propertyType: PropertyType; financed: boolean }
-  | { type: 'SellProperty'; propertyId: string };
+  | { type: 'SellProperty'; propertyId: string }
+  | { type: 'PspProjectCreate'; name: string }
+  | { type: 'PspTaskAdd'; title: string; estimateHours: number }
+  | { type: 'PspRecordTime'; hours: number }
+  | { type: 'PspRecordDefects'; defects: number; loc: number }
+  | { type: 'PspConsult' };

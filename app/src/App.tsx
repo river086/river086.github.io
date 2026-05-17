@@ -28,6 +28,9 @@ export default function App() {
           <Investments />
           <Assets />
         </div>
+        <Show when={gameState().pspSystem}>
+          <PspPanel />
+        </Show>
         <RecentLog />
         <p class="footer-note">{totalEvents()} events in log · refresh to verify replay</p>
       </Show>
@@ -332,6 +335,52 @@ function Assets() {
           );
         }}
       </For>
+    </section>
+  );
+}
+
+function PspPanel() {
+  const psp = () => gameState().pspSystem!;
+  const disabled = () => !!gameState().gameOver;
+  return (
+    <section class="panel" style={{ 'margin-top': '1rem', background: 'linear-gradient(135deg, #f5f7ff 0%, #faf5ff 100%)', 'border-color': '#c0a8ff' }}>
+      <h3>🎓 Personal Software Process</h3>
+      <div class="status-grid" style={{ 'margin-bottom': '0.5rem' }}>
+        <Stat label="Productivity" value={`${psp().productivityScore.toFixed(0)}/100`} sub={psp().productivityScore >= 70 ? '✓ consult-ready' : `need ${70 - psp().productivityScore} more`} />
+        <Stat label="Quality" value={`${psp().qualityScore.toFixed(0)}/100`} sub={`${psp().defectRate.toFixed(1)} def/1k LOC`} />
+        <Stat label="Projects" value={`${psp().completedProjects}/${psp().totalProjects}`} sub={`${psp().totalTasks} tasks tracked`} />
+        <Stat label="Hours" value={`${psp().totalHoursTracked.toFixed(0)}`} sub={`consulting earned $${psp().consultingIncome}`} />
+      </div>
+      <div style={{ display: 'flex', gap: '0.4rem', 'flex-wrap': 'wrap' }}>
+        <button onClick={() => {
+          const name = prompt('Project name?') ?? '';
+          if (name) dispatch({ type: 'PspProjectCreate', name });
+        }} disabled={disabled()}>+ Project</button>
+        <button onClick={() => {
+          const title = prompt('Task title?') ?? '';
+          const hours = Number(prompt('Estimated hours?') ?? '4');
+          if (title && hours > 0) dispatch({ type: 'PspTaskAdd', title, estimateHours: hours });
+        }} disabled={disabled()}>+ Task</button>
+        <button onClick={() => {
+          const hours = Number(prompt('Hours worked?') ?? '4');
+          if (hours > 0) dispatch({ type: 'PspRecordTime', hours });
+        }} disabled={disabled()}>Record time</button>
+        <button onClick={() => {
+          const defects = Number(prompt('Defects found?') ?? '0');
+          const loc = Number(prompt('Lines of code reviewed?') ?? '1000');
+          if (defects >= 0 && loc > 0) dispatch({ type: 'PspRecordDefects', defects, loc });
+        }} disabled={disabled()}>Record defects</button>
+        <button
+          onClick={() => dispatch({ type: 'PspConsult' })}
+          disabled={disabled() || psp().monthsSinceLastConsult < 6 || psp().productivityScore < 70 || psp().qualityScore < 65}
+          title={
+            psp().monthsSinceLastConsult < 6 ? `Cooldown ${6 - psp().monthsSinceLastConsult}mo` :
+            psp().productivityScore < 70 ? 'Need productivity ≥70' :
+            psp().qualityScore < 65 ? 'Need quality ≥65' :
+            'Earn $500-2000 consulting income'
+          }
+        >💼 Consult</button>
+      </div>
     </section>
   );
 }

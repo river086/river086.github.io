@@ -43,11 +43,65 @@ export function handleCommand(state: GameState, command: GameCommand): GameEvent
     case 'SellCar': return sellCar(state, command, now);
     case 'BuyProperty': return buyProperty(state, command, now);
     case 'SellProperty': return sellProperty(state, command, now);
+    case 'PspProjectCreate': return pspProjectCreate(state, command, now);
+    case 'PspTaskAdd': return pspTaskAdd(state, command, now);
+    case 'PspRecordTime': return pspRecordTime(state, command, now);
+    case 'PspRecordDefects': return pspRecordDefects(state, command, now);
+    case 'PspConsult': return pspConsult(state, now);
     default: {
       const _exhaustive: never = command;
       return [];
     }
   }
+}
+
+const PSP_CONSULT_COOLDOWN_MONTHS = 6;
+const PSP_CONSULT_MIN_PRODUCTIVITY = 70;
+const PSP_CONSULT_MIN_QUALITY = 65;
+const PSP_CONSULT_INCOME_RANGE: [number, number] = [500, 2000];
+
+function pspProjectCreate(state: GameState, cmd: { name: string }, now: number): GameEvent[] {
+  if (!state.pspSystem) return [];
+  return [{ type: 'PspProjectCreated', projectName: cmd.name || 'Untitled Project', timestamp: now }];
+}
+
+function pspTaskAdd(state: GameState, cmd: { title: string; estimateHours: number }, now: number): GameEvent[] {
+  if (!state.pspSystem) return [];
+  if (cmd.estimateHours <= 0) return [];
+  return [{ type: 'PspTaskAdded', title: cmd.title || 'Untitled Task', estimateHours: cmd.estimateHours, timestamp: now }];
+}
+
+function pspRecordTime(state: GameState, cmd: { hours: number }, now: number): GameEvent[] {
+  if (!state.pspSystem) return [];
+  if (cmd.hours <= 0) return [];
+  return [{ type: 'PspTimeRecorded', hours: cmd.hours, timestamp: now }];
+}
+
+function pspRecordDefects(state: GameState, cmd: { defects: number; loc: number }, now: number): GameEvent[] {
+  if (!state.pspSystem) return [];
+  if (cmd.defects < 0 || cmd.loc <= 0) return [];
+  // Rolling-average defect rate: (existing + new measurement) / 2.
+  // Quality drops by defect count, bounded 0-100.
+  const newRate = (state.pspSystem.defectRate + (cmd.defects * 1000) / cmd.loc) / 2;
+  const newQuality = Math.max(0, Math.min(100, state.pspSystem.qualityScore - cmd.defects));
+  return [{
+    type: 'PspDefectsRecorded',
+    defects: cmd.defects,
+    loc: cmd.loc,
+    newDefectRate: newRate,
+    newQualityScore: newQuality,
+    timestamp: now,
+  }];
+}
+
+function pspConsult(state: GameState, now: number): GameEvent[] {
+  if (!state.pspSystem) return [];
+  const psp = state.pspSystem;
+  if (psp.monthsSinceLastConsult < PSP_CONSULT_COOLDOWN_MONTHS) return [];
+  if (psp.productivityScore < PSP_CONSULT_MIN_PRODUCTIVITY) return [];
+  if (psp.qualityScore < PSP_CONSULT_MIN_QUALITY) return [];
+  const amount = randomInt(PSP_CONSULT_INCOME_RANGE[0], PSP_CONSULT_INCOME_RANGE[1]);
+  return [{ type: 'PspConsultingPaid', amount, timestamp: now }];
 }
 
 function startGame(state: GameState, command: { profession: string }, now: number): GameEvent[] {

@@ -1,4 +1,18 @@
-import type { GameState, GameEvent, LogEntry } from './types';
+import type { GameState, GameEvent, LogEntry, PspSystem } from './types';
+import { getProfession } from './data';
+
+const INITIAL_PSP: PspSystem = {
+  totalProjects: 0,
+  completedProjects: 0,
+  totalTasks: 0,
+  completedTasks: 0,
+  totalHoursTracked: 0,
+  productivityScore: 50,
+  qualityScore: 50,
+  defectRate: 15.0,
+  consultingIncome: 0,
+  monthsSinceLastConsult: 99,
+};
 
 const RECENT_LOG_SIZE = 12;
 
@@ -15,6 +29,7 @@ export const initialState: GameState = {
   cars: [],
   properties: [],
   portfolio: { cash: 500, bank: 0, stocks: {}, bonds: {}, crypto: {} },
+  pspSystem: null,
   eventCooldowns: {},
   recentLog: [],
   gameOver: false,
@@ -31,19 +46,23 @@ function fmt$(n: number): string {
 
 export function reduce(state: GameState, event: GameEvent): GameState {
   switch (event.type) {
-    case 'GameStarted':
+    case 'GameStarted': {
+      const profession = getProfession(event.profession);
+      const usesPsp = profession?.usesPsp === true;
       return {
         ...state,
         professionId: event.profession,
         grossAnnual: event.startingSalary,
         fixedCosts: event.fixedCosts,
         loans: event.initialLoans,
+        pspSystem: usesPsp ? { ...INITIAL_PSP } : null,
         recentLog: pushLog(state, {
           timestamp: event.timestamp,
-          text: `Career begins at ${fmt$(event.startingSalary)}/yr.`,
+          text: `Career begins at ${fmt$(event.startingSalary)}/yr.${usesPsp ? ' PSP enabled.' : ''}`,
           kind: 'info',
         }),
       };
+    }
 
     case 'MonthAdvanced': {
       const rollover = state.currentMonth === 12;
@@ -59,6 +78,9 @@ export function reduce(state: GameState, event: GameEvent): GameState {
         ageYears: rollover ? state.ageYears + 1 : state.ageYears,
         negativeCashStreak: cashWentNegative ? state.negativeCashStreak + 1 : 0,
         eventCooldowns: nextCooldowns,
+        pspSystem: state.pspSystem
+          ? { ...state.pspSystem, monthsSinceLastConsult: state.pspSystem.monthsSinceLastConsult + 1 }
+          : null,
       };
     }
 
@@ -287,6 +309,54 @@ export function reduce(state: GameState, event: GameEvent): GameState {
         ...state,
         portfolio: { ...state.portfolio, cash: state.portfolio.cash + event.amount },
       };
+
+    case 'PspProjectCreated':
+      return state.pspSystem ? {
+        ...state,
+        pspSystem: { ...state.pspSystem, totalProjects: state.pspSystem.totalProjects + 1 },
+        recentLog: pushLog(state, { timestamp: event.timestamp, text: `🚀 PSP project "${event.projectName}" created`, kind: 'info' }),
+      } : state;
+
+    case 'PspTaskAdded':
+      return state.pspSystem ? {
+        ...state,
+        pspSystem: { ...state.pspSystem, totalTasks: state.pspSystem.totalTasks + 1 },
+        recentLog: pushLog(state, { timestamp: event.timestamp, text: `📋 PSP task "${event.title}" added (${event.estimateHours}h)`, kind: 'info' }),
+      } : state;
+
+    case 'PspTimeRecorded':
+      return state.pspSystem ? {
+        ...state,
+        pspSystem: {
+          ...state.pspSystem,
+          totalHoursTracked: state.pspSystem.totalHoursTracked + event.hours,
+          productivityScore: Math.min(100, state.pspSystem.productivityScore + event.hours * 0.5),
+        },
+        recentLog: pushLog(state, { timestamp: event.timestamp, text: `⏱ Logged ${event.hours}h PSP time`, kind: 'info' }),
+      } : state;
+
+    case 'PspDefectsRecorded':
+      return state.pspSystem ? {
+        ...state,
+        pspSystem: {
+          ...state.pspSystem,
+          qualityScore: event.newQualityScore,
+          defectRate: event.newDefectRate,
+        },
+        recentLog: pushLog(state, { timestamp: event.timestamp, text: `🐛 ${event.defects} defects/${event.loc} LOC → quality ${event.newQualityScore.toFixed(0)}, rate ${event.newDefectRate.toFixed(1)}`, kind: 'warning' }),
+      } : state;
+
+    case 'PspConsultingPaid':
+      return state.pspSystem ? {
+        ...state,
+        portfolio: { ...state.portfolio, cash: state.portfolio.cash + event.amount },
+        pspSystem: {
+          ...state.pspSystem,
+          consultingIncome: state.pspSystem.consultingIncome + event.amount,
+          monthsSinceLastConsult: 0,
+        },
+        recentLog: pushLog(state, { timestamp: event.timestamp, text: `💰 PSP consulting +${fmt$(event.amount)}`, kind: 'income' }),
+      } : state;
 
     case 'GameOver':
       return {
