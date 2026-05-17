@@ -1,87 +1,48 @@
-import type { GameState, GameCommand, GameEvent, Loan } from './types';
-import { calculateMonthlyPayment, computeNetMonthlySalary, loanPaymentBreakdown } from './finance';
-import { getProfession } from './data';
+import type { GameState, GameCommand, GameEvent, Loan, PropertyType } from './types';
+import {
+  calculateMonthlyPayment,
+  computeNetMonthlySalary,
+  loanPaymentBreakdown,
+} from './finance';
+import { getProfession, cars, realEstate } from './data';
 import { randomInt } from './random';
 import { drawEventCard } from './events-engine';
 import { reduce } from './reducer';
+import {
+  stockPrice, cryptoPrice, CRYPTO_FEE_RATE,
+  carCurrentValue, propertyCurrentValue, monthsBetween,
+} from './pricing';
 
-// Utilities + phone + internet + trash + gas + streaming, fixed.
-// Profession data only carries food + housing; everything else is constant.
-// Source: spec §5.4.
 const NON_PROFESSION_FIXED_COSTS = 390 + 20;
 const NEGATIVE_CASH_STREAK_LIMIT = 6;
+const CAR_LOAN_RATE = 0.06;
+const CAR_LOAN_TERM_MONTHS = 60;
+const MORTGAGE_RATE = 0.06;
+const MORTGAGE_TERM_MONTHS = 360;
+const DEFAULT_DOWN_PAYMENT_RATE = 0.20;
 
-// Command handlers translate intents into event(s). They may return [] to
-// reject a command (e.g. insufficient cash). Pure aside from rolling
-// randomness — any random outcome is baked into the emitted event so
-// replay through the reducer is deterministic.
+function uid(prefix: string): string {
+  return `${prefix}_${Math.random().toString(36).slice(2, 10)}`;
+}
+
 export function handleCommand(state: GameState, command: GameCommand): GameEvent[] {
   if (state.gameOver) return [];
   const now = Date.now();
 
   switch (command.type) {
-    case 'StartGame': {
-      if (state.professionId !== null) return [];
-      const profession = getProfession(command.profession);
-      if (!profession) return [];
-
-      const [minSalary, maxSalary] = profession.salaryRange;
-      const startingSalary = randomInt(minSalary, maxSalary);
-
-      const initialLoans: Loan[] = [];
-      if (profession.studentLoan.principal > 0) {
-        const { principal, annualRate, termMonths } = profession.studentLoan;
-        initialLoans.push({
-          id: 'student_loan',
-          kind: 'student',
-          balance: principal,
-          annualRate,
-          termMonths,
-          monthlyPayment: calculateMonthlyPayment(principal, annualRate, termMonths),
-        });
-      }
-
-      const fixedCosts = profession.fixedCosts.food + profession.fixedCosts.housing + NON_PROFESSION_FIXED_COSTS;
-
-      return [{
-        type: 'GameStarted',
-        profession: command.profession,
-        startingSalary,
-        fixedCosts,
-        initialLoans,
-        timestamp: now,
-      }];
-    }
-
-    case 'AdvanceMonth':
-      return buildMonthlyCycle(state, now);
-
-    case 'BuyStock': {
-      const pricePerShare = 100; // TODO: integrate price feed from stocks.json + month
-      const cost = command.shares * pricePerShare;
-      if (state.portfolio.cash < cost) return [];
-      return [{
-        type: 'StockPurchased',
-        symbol: command.symbol,
-        shares: command.shares,
-        pricePerShare,
-        timestamp: now,
-      }];
-    }
-
-    case 'SellStock': {
-      const owned = state.portfolio.stocks[command.symbol] ?? 0;
-      if (owned < command.shares) return [];
-      const pricePerShare = 100; // TODO: integrate price feed
-      return [{
-        type: 'StockSold',
-        symbol: command.symbol,
-        shares: command.shares,
-        pricePerShare,
-        timestamp: now,
-      }];
-    }
-
+    case 'StartGame': return startGame(state, command, now);
+    case 'AdvanceMonth': return buildMonthlyCycle(state, now);
+    case 'BuyStock': return buyStock(state, command, now);
+    case 'SellStock': return sellStock(state, command, now);
+    case 'BuyCrypto': return buyCrypto(state, command, now);
+    case 'SellCrypto': return sellCrypto(state, command, now);
+    case 'Deposit': return deposit(state, command, now);
+    case 'Withdraw': return withdraw(state, command, now);
+    case 'PayLoanExtra': return payLoanExtra(state, command, now);
+    case 'BuyCar': return buyCar(state, command, now);
+    case 'SellCar': return sellCar(state, command, now);
+    case 'BuyProperty': return buyProperty(state, command, now);
+    case 'SellProperty': return sellProperty(state, command, now);
     default: {
       const _exhaustive: never = command;
       return [];
@@ -89,10 +50,40 @@ export function handleCommand(state: GameState, command: GameCommand): GameEvent
   }
 }
 
-// Build the full monthly cycle by emitting events in spec order:
-// Salary → FixedCosts → Loans → EventCard → Raise (year-roll) → Tick → GameOver?
-// We project state through reduce() as we go so each decision sees the
-// up-to-date state without duplicating arithmetic.
+function startGame(state: GameState, command: { profession: string }, now: number): GameEvent[] {
+  if (state.professionId !== null) return [];
+  const profession = getProfession(command.profession);
+  if (!profession) return [];
+
+  const [minSalary, maxSalary] = profession.salaryRange;
+  const startingSalary = randomInt(minSalary, maxSalary);
+
+  const initialLoans: Loan[] = [];
+  if (profession.studentLoan.principal > 0) {
+    const { principal, annualRate, termMonths } = profession.studentLoan;
+    initialLoans.push({
+      id: 'student_loan',
+      kind: 'student',
+      balance: principal,
+      annualRate,
+      termMonths,
+      monthlyPayment: calculateMonthlyPayment(principal, annualRate, termMonths),
+    });
+  }
+
+  const fixedCosts =
+    profession.fixedCosts.food + profession.fixedCosts.housing + NON_PROFESSION_FIXED_COSTS;
+
+  return [{
+    type: 'GameStarted',
+    profession: command.profession,
+    startingSalary,
+    fixedCosts,
+    initialLoans,
+    timestamp: now,
+  }];
+}
+
 function buildMonthlyCycle(state: GameState, now: number): GameEvent[] {
   const events: GameEvent[] = [];
   let projected = state;
@@ -110,15 +101,22 @@ function buildMonthlyCycle(state: GameState, now: number): GameEvent[] {
 
   push({ type: 'FixedCostsPaid', amount: state.fixedCosts, timestamp: now });
 
+  for (const car of state.cars) {
+    const data = cars[car.catalogId];
+    if (data) {
+      push({ type: 'CarMaintenancePaid', carId: car.id, amount: data.maintenance, timestamp: now });
+    }
+  }
+
+  for (const property of state.properties) {
+    const data = realEstate[property.type];
+    push({ type: 'PropertyMaintenancePaid', propertyId: property.id, amount: data.monthlyMaintenance, timestamp: now });
+    push({ type: 'PropertyRentReceived', propertyId: property.id, amount: data.monthlyRent, timestamp: now });
+  }
+
   for (const loan of state.loans) {
     const { interest, principal } = loanPaymentBreakdown(loan);
-    push({
-      type: 'LoanPaymentApplied',
-      loanId: loan.id,
-      interest,
-      principal,
-      timestamp: now,
-    });
+    push({ type: 'LoanPaymentApplied', loanId: loan.id, interest, principal, timestamp: now });
     if (loan.balance - principal <= 0.005) {
       push({ type: 'LoanCleared', loanId: loan.id, timestamp: now });
     }
@@ -141,7 +139,6 @@ function buildMonthlyCycle(state: GameState, now: number): GameEvent[] {
     });
   }
 
-  // Year-end raise: spec §2 — +1 age year and +raise% salary at month 12→1
   if (state.currentMonth === 12 && state.professionId) {
     const profession = getProfession(state.professionId);
     if (profession) {
@@ -152,7 +149,6 @@ function buildMonthlyCycle(state: GameState, now: number): GameEvent[] {
 
   push({ type: 'MonthAdvanced', timestamp: now });
 
-  // Failure check uses the streak that MonthAdvanced just updated.
   if (projected.negativeCashStreak >= NEGATIVE_CASH_STREAK_LIMIT) {
     push({
       type: 'GameOver',
@@ -162,4 +158,189 @@ function buildMonthlyCycle(state: GameState, now: number): GameEvent[] {
   }
 
   return events;
+}
+
+function buyStock(state: GameState, cmd: { symbol: string; shares: number }, now: number): GameEvent[] {
+  const price = stockPrice(cmd.symbol, state.currentYear, state.currentMonth);
+  if (price <= 0) return [];
+  const cost = cmd.shares * price;
+  if (state.portfolio.cash < cost) return [];
+  return [{
+    type: 'StockPurchased',
+    symbol: cmd.symbol,
+    shares: cmd.shares,
+    pricePerShare: price,
+    timestamp: now,
+  }];
+}
+
+function sellStock(state: GameState, cmd: { symbol: string; shares: number }, now: number): GameEvent[] {
+  const owned = state.portfolio.stocks[cmd.symbol] ?? 0;
+  if (owned < cmd.shares) return [];
+  const price = stockPrice(cmd.symbol, state.currentYear, state.currentMonth);
+  return [{
+    type: 'StockSold',
+    symbol: cmd.symbol,
+    shares: cmd.shares,
+    pricePerShare: price,
+    timestamp: now,
+  }];
+}
+
+function buyCrypto(state: GameState, cmd: { symbol: string; units: number }, now: number): GameEvent[] {
+  const price = cryptoPrice(cmd.symbol, state.currentYear, state.currentMonth);
+  if (price <= 0) return [];
+  const fee = cmd.units * price * CRYPTO_FEE_RATE;
+  const cost = cmd.units * price + fee;
+  if (state.portfolio.cash < cost) return [];
+  return [{
+    type: 'CryptoPurchased',
+    symbol: cmd.symbol,
+    units: cmd.units,
+    pricePerUnit: price,
+    fee,
+    timestamp: now,
+  }];
+}
+
+function sellCrypto(state: GameState, cmd: { symbol: string; units: number }, now: number): GameEvent[] {
+  const owned = state.portfolio.crypto[cmd.symbol] ?? 0;
+  if (owned < cmd.units) return [];
+  const price = cryptoPrice(cmd.symbol, state.currentYear, state.currentMonth);
+  if (price <= 0) return [];
+  const fee = cmd.units * price * CRYPTO_FEE_RATE;
+  return [{
+    type: 'CryptoSold',
+    symbol: cmd.symbol,
+    units: cmd.units,
+    pricePerUnit: price,
+    fee,
+    timestamp: now,
+  }];
+}
+
+function deposit(state: GameState, cmd: { amount: number }, now: number): GameEvent[] {
+  if (cmd.amount <= 0 || state.portfolio.cash < cmd.amount) return [];
+  return [{ type: 'BankDeposited', amount: cmd.amount, timestamp: now }];
+}
+
+function withdraw(state: GameState, cmd: { amount: number }, now: number): GameEvent[] {
+  if (cmd.amount <= 0 || state.portfolio.bank < cmd.amount) return [];
+  return [{ type: 'BankWithdrawn', amount: cmd.amount, timestamp: now }];
+}
+
+function payLoanExtra(state: GameState, cmd: { loanId: string; amount: number }, now: number): GameEvent[] {
+  const loan = state.loans.find(l => l.id === cmd.loanId);
+  if (!loan) return [];
+  if (cmd.amount <= 0 || state.portfolio.cash < cmd.amount) return [];
+  const principal = Math.min(cmd.amount, loan.balance);
+  const events: GameEvent[] = [{
+    type: 'LoanExtraPaymentApplied',
+    loanId: loan.id,
+    principal,
+    timestamp: now,
+  }];
+  if (loan.balance - principal <= 0.005) {
+    events.push({ type: 'LoanCleared', loanId: loan.id, timestamp: now });
+  }
+  return events;
+}
+
+function buyCar(state: GameState, cmd: { catalogId: string; financed: boolean }, now: number): GameEvent[] {
+  const data = cars[cmd.catalogId];
+  if (!data) return [];
+  if (data.startYear && state.currentYear < data.startYear) return [];
+
+  if (cmd.financed) {
+    const downPayment = data.price * DEFAULT_DOWN_PAYMENT_RATE;
+    if (state.portfolio.cash < downPayment) return [];
+    const financedAmount = data.price - downPayment;
+    const loanId = uid('car_loan');
+    const loan: Loan = {
+      id: loanId,
+      kind: 'car',
+      balance: financedAmount,
+      annualRate: CAR_LOAN_RATE,
+      termMonths: CAR_LOAN_TERM_MONTHS,
+      monthlyPayment: calculateMonthlyPayment(financedAmount, CAR_LOAN_RATE, CAR_LOAN_TERM_MONTHS),
+    };
+    return [{
+      type: 'CarPurchased',
+      carId: uid('car'),
+      catalogId: cmd.catalogId,
+      price: data.price,
+      loan,
+      timestamp: now,
+    }];
+  }
+
+  if (state.portfolio.cash < data.price) return [];
+  return [{
+    type: 'CarPurchased',
+    carId: uid('car'),
+    catalogId: cmd.catalogId,
+    price: data.price,
+    loan: null,
+    timestamp: now,
+  }];
+}
+
+function sellCar(state: GameState, cmd: { carId: string }, now: number): GameEvent[] {
+  const car = state.cars.find(c => c.id === cmd.carId);
+  if (!car) return [];
+  const monthsOwned = monthsBetween(
+    car.purchasedAt.year, car.purchasedAt.month,
+    state.currentYear, state.currentMonth,
+  );
+  const salePrice = Math.round(carCurrentValue(car.purchasePrice, monthsOwned));
+  return [{ type: 'CarSold', carId: cmd.carId, salePrice, timestamp: now }];
+}
+
+function buyProperty(state: GameState, cmd: { propertyType: PropertyType; financed: boolean }, now: number): GameEvent[] {
+  const data = realEstate[cmd.propertyType];
+  const price = data.basePrice;
+
+  if (cmd.financed) {
+    const downPayment = price * DEFAULT_DOWN_PAYMENT_RATE;
+    if (state.portfolio.cash < downPayment) return [];
+    const financedAmount = price - downPayment;
+    const loanId = uid('mortgage');
+    const loan: Loan = {
+      id: loanId,
+      kind: 'mortgage',
+      balance: financedAmount,
+      annualRate: MORTGAGE_RATE,
+      termMonths: MORTGAGE_TERM_MONTHS,
+      monthlyPayment: calculateMonthlyPayment(financedAmount, MORTGAGE_RATE, MORTGAGE_TERM_MONTHS),
+    };
+    return [{
+      type: 'PropertyPurchased',
+      propertyId: uid('prop'),
+      propertyType: cmd.propertyType,
+      price,
+      loan,
+      timestamp: now,
+    }];
+  }
+
+  if (state.portfolio.cash < price) return [];
+  return [{
+    type: 'PropertyPurchased',
+    propertyId: uid('prop'),
+    propertyType: cmd.propertyType,
+    price,
+    loan: null,
+    timestamp: now,
+  }];
+}
+
+function sellProperty(state: GameState, cmd: { propertyId: string }, now: number): GameEvent[] {
+  const property = state.properties.find(p => p.id === cmd.propertyId);
+  if (!property) return [];
+  const monthsOwned = monthsBetween(
+    property.purchasedAt.year, property.purchasedAt.month,
+    state.currentYear, state.currentMonth,
+  );
+  const salePrice = Math.round(propertyCurrentValue(property.purchasePrice, monthsOwned));
+  return [{ type: 'PropertySold', propertyId: cmd.propertyId, salePrice, timestamp: now }];
 }

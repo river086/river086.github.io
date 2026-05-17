@@ -1,0 +1,8 @@
+{
+  "ford_focus_2000": { "name": "Ford Focus 2000", "price": 13000, "maintenance": 70 },
+  "honda_civic_2000": { "name": "Honda Civic 2000", "price": 16000, "maintenance": 80 },
+  "toyota_camry_2000": { "name": "Toyota Camry 2000", "price": 21000, "maintenance": 100 },
+  "subaru_outback_2000": { "name": "Subaru Outback 2000", "price": 24000, "maintenance": 120 },
+  "bmw_3_series_2000": { "name": "BMW 3 Series 2000", "price": 36000, "maintenance": 250 },
+  "tesla_model_s_2012": { "name": "Tesla Model S", "price": 75000, "maintenance": 100, "startYear": 2012 }
+}

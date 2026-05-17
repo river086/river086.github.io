@@ -142,6 +142,60 @@ describe('finance math', () => {
   });
 });
 
+describe('pricing', () => {
+  it('stock price is deterministic across calls', async () => {
+    const { stockPrice } = await import('./pricing');
+    expect(stockPrice('AAPL', 2000, 1)).toBe(stockPrice('AAPL', 2000, 1));
+  });
+
+  it('stock price grows over time for positive trend', async () => {
+    const { stockPrice } = await import('./pricing');
+    const start = stockPrice('MSFT', 2000, 1);
+    const later = stockPrice('MSFT', 2010, 1);
+    expect(later).toBeGreaterThan(start);
+  });
+
+  it('crypto returns 0 before its startYear', async () => {
+    const { cryptoPrice } = await import('./pricing');
+    expect(cryptoPrice('BTC', 2005, 1)).toBe(0);
+    expect(cryptoPrice('BTC', 2009, 1)).toBeGreaterThan(0);
+  });
+
+  it('car value depreciates over time', async () => {
+    const { carCurrentValue } = await import('./pricing');
+    expect(carCurrentValue(20000, 0)).toBe(20000);
+    expect(carCurrentValue(20000, 12)).toBeLessThan(20000);
+    expect(carCurrentValue(20000, 60)).toBeLessThan(carCurrentValue(20000, 12));
+  });
+});
+
+describe('command rejections', () => {
+  it('rejects BuyStock when cash insufficient', () => {
+    const state: GameState = {
+      ...initialState,
+      professionId: 'software_dev',
+      portfolio: { ...initialState.portfolio, cash: 50 },
+    };
+    expect(handleCommand(state, { type: 'BuyStock', symbol: 'AAPL', shares: 1000 })).toEqual([]);
+  });
+
+  it('rejects Deposit when amount exceeds cash', () => {
+    const state: GameState = { ...initialState, professionId: 'x', portfolio: { ...initialState.portfolio, cash: 100 } };
+    expect(handleCommand(state, { type: 'Deposit', amount: 500 })).toEqual([]);
+  });
+
+  it('rejects buying a car not yet available', () => {
+    const state: GameState = {
+      ...initialState,
+      professionId: 'x',
+      portfolio: { ...initialState.portfolio, cash: 200000 },
+      currentYear: 2005,
+    };
+    // Tesla startYear is 2012
+    expect(handleCommand(state, { type: 'BuyCar', catalogId: 'tesla_model_s_2012', financed: false })).toEqual([]);
+  });
+});
+
 describe('AdvanceMonth command sequencing', () => {
   function startedState(overrides: Partial<GameState> = {}): GameState {
     const start = reduce(initialState, {

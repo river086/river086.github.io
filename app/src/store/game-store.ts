@@ -3,6 +3,9 @@ import type { GameState, GameCommand } from '../domain/types';
 import { reduce, initialState } from '../domain/reducer';
 import { handleCommand } from '../domain/commands';
 import { appendEvent, clearEvents, loadAllEvents } from './persistence';
+import {
+  stockPrice, cryptoPrice, carCurrentValue, propertyCurrentValue, monthsBetween,
+} from '../domain/pricing';
 
 const [state, setState] = createSignal<GameState>(initialState);
 const [eventCount, setEventCount] = createSignal(0);
@@ -41,21 +44,55 @@ export function dispatch(command: GameCommand): void {
   let next = current;
   for (const ev of events) {
     next = reduce(next, ev);
-    void appendEvent(ev); // fire-and-forget; persistence must not block UI
+    void appendEvent(ev);
   }
   setState(next);
   setEventCount(c => c + events.length);
 }
 
-// Derived selectors. Each only re-runs when its inputs change.
-// This is where fine-grained reactivity pays off: a status panel
-// watching netWorth never re-renders when an unrelated field changes.
+// Derived selectors — each only re-runs when its inputs change.
+
+export const stockValue = createMemo(() => {
+  const s = state();
+  let v = 0;
+  for (const [symbol, shares] of Object.entries(s.portfolio.stocks)) {
+    v += shares * stockPrice(symbol, s.currentYear, s.currentMonth);
+  }
+  return v;
+});
+
+export const cryptoValue = createMemo(() => {
+  const s = state();
+  let v = 0;
+  for (const [symbol, units] of Object.entries(s.portfolio.crypto)) {
+    v += units * cryptoPrice(symbol, s.currentYear, s.currentMonth);
+  }
+  return v;
+});
+
+export const carValue = createMemo(() => {
+  const s = state();
+  return s.cars.reduce((sum, c) => {
+    const months = monthsBetween(c.purchasedAt.year, c.purchasedAt.month, s.currentYear, s.currentMonth);
+    return sum + carCurrentValue(c.purchasePrice, months);
+  }, 0);
+});
+
+export const propertyValue = createMemo(() => {
+  const s = state();
+  return s.properties.reduce((sum, p) => {
+    const months = monthsBetween(p.purchasedAt.year, p.purchasedAt.month, s.currentYear, s.currentMonth);
+    return sum + propertyCurrentValue(p.purchasePrice, months);
+  }, 0);
+});
+
+export const totalLoans = createMemo(() => {
+  return state().loans.reduce((sum, l) => sum + l.balance, 0);
+});
 
 export const netWorth = createMemo(() => {
   const s = state();
-  const stockValue = 0; // TODO: integrate price feed
-  return s.portfolio.cash + s.portfolio.bank + stockValue -
-    s.loans.reduce((sum, l) => sum + l.balance, 0);
+  return s.portfolio.cash + s.portfolio.bank + stockValue() + cryptoValue() + carValue() + propertyValue() - totalLoans();
 });
 
 export const monthlyLoanPayments = createMemo(() => {

@@ -12,6 +12,8 @@ export const initialState: GameState = {
   happiness: 100,
   negativeCashStreak: 0,
   loans: [],
+  cars: [],
+  properties: [],
   portfolio: { cash: 500, bank: 0, stocks: {}, bonds: {}, crypto: {} },
   eventCooldowns: {},
   recentLog: [],
@@ -64,35 +66,22 @@ export function reduce(state: GameState, event: GameEvent): GameState {
       return {
         ...state,
         portfolio: { ...state.portfolio, cash: state.portfolio.cash + event.net },
-        recentLog: pushLog(state, {
-          timestamp: event.timestamp,
-          text: `Salary +${fmt$(event.net)} (gross ${fmt$(event.gross)})`,
-          kind: 'income',
-        }),
+        recentLog: pushLog(state, { timestamp: event.timestamp, text: `Salary +${fmt$(event.net)} (gross ${fmt$(event.gross)})`, kind: 'income' }),
       };
 
     case 'FixedCostsPaid':
       return {
         ...state,
         portfolio: { ...state.portfolio, cash: state.portfolio.cash - event.amount },
-        recentLog: pushLog(state, {
-          timestamp: event.timestamp,
-          text: `Fixed costs −${fmt$(event.amount)}`,
-          kind: 'expense',
-        }),
+        recentLog: pushLog(state, { timestamp: event.timestamp, text: `Fixed costs −${fmt$(event.amount)}`, kind: 'expense' }),
       };
 
     case 'LoanPaymentApplied':
       return {
         ...state,
-        portfolio: {
-          ...state.portfolio,
-          cash: state.portfolio.cash - (event.interest + event.principal),
-        },
+        portfolio: { ...state.portfolio, cash: state.portfolio.cash - (event.interest + event.principal) },
         loans: state.loans.map(loan =>
-          loan.id === event.loanId
-            ? { ...loan, balance: loan.balance - event.principal }
-            : loan,
+          loan.id === event.loanId ? { ...loan, balance: loan.balance - event.principal } : loan,
         ),
       };
 
@@ -100,11 +89,17 @@ export function reduce(state: GameState, event: GameEvent): GameState {
       return {
         ...state,
         loans: state.loans.filter(loan => loan.id !== event.loanId),
-        recentLog: pushLog(state, {
-          timestamp: event.timestamp,
-          text: `Loan ${event.loanId} paid off!`,
-          kind: 'info',
-        }),
+        recentLog: pushLog(state, { timestamp: event.timestamp, text: `Loan ${event.loanId} paid off!`, kind: 'info' }),
+      };
+
+    case 'LoanExtraPaymentApplied':
+      return {
+        ...state,
+        portfolio: { ...state.portfolio, cash: state.portfolio.cash - event.principal },
+        loans: state.loans.map(loan =>
+          loan.id === event.loanId ? { ...loan, balance: loan.balance - event.principal } : loan,
+        ),
+        recentLog: pushLog(state, { timestamp: event.timestamp, text: `Extra payment to ${event.loanId}: −${fmt$(event.principal)}`, kind: 'expense' }),
       };
 
     case 'EventCardDrawn': {
@@ -126,11 +121,7 @@ export function reduce(state: GameState, event: GameEvent): GameState {
       return {
         ...state,
         grossAnnual: event.newAnnualSalary,
-        recentLog: pushLog(state, {
-          timestamp: event.timestamp,
-          text: `Annual raise → ${fmt$(event.newAnnualSalary)}/yr`,
-          kind: 'income',
-        }),
+        recentLog: pushLog(state, { timestamp: event.timestamp, text: `Annual raise → ${fmt$(event.newAnnualSalary)}/yr`, kind: 'income' }),
       };
 
     case 'StockPurchased': {
@@ -143,11 +134,7 @@ export function reduce(state: GameState, event: GameEvent): GameState {
           cash: state.portfolio.cash - cost,
           stocks: { ...state.portfolio.stocks, [event.symbol]: owned + event.shares },
         },
-        recentLog: pushLog(state, {
-          timestamp: event.timestamp,
-          text: `Bought ${event.shares} ${event.symbol} @ ${fmt$(event.pricePerShare)}`,
-          kind: 'expense',
-        }),
+        recentLog: pushLog(state, { timestamp: event.timestamp, text: `Bought ${event.shares} ${event.symbol} @ ${fmt$(event.pricePerShare)}`, kind: 'expense' }),
       };
     }
 
@@ -156,35 +143,156 @@ export function reduce(state: GameState, event: GameEvent): GameState {
       const owned = state.portfolio.stocks[event.symbol] ?? 0;
       const remaining = owned - event.shares;
       const nextStocks = { ...state.portfolio.stocks };
-      if (remaining > 0) {
-        nextStocks[event.symbol] = remaining;
-      } else {
-        delete nextStocks[event.symbol];
-      }
+      if (remaining > 0) nextStocks[event.symbol] = remaining; else delete nextStocks[event.symbol];
+      return {
+        ...state,
+        portfolio: { ...state.portfolio, cash: state.portfolio.cash + proceeds, stocks: nextStocks },
+        recentLog: pushLog(state, { timestamp: event.timestamp, text: `Sold ${event.shares} ${event.symbol} @ ${fmt$(event.pricePerShare)}`, kind: 'income' }),
+      };
+    }
+
+    case 'CryptoPurchased': {
+      const cost = event.units * event.pricePerUnit + event.fee;
+      const owned = state.portfolio.crypto[event.symbol] ?? 0;
       return {
         ...state,
         portfolio: {
           ...state.portfolio,
-          cash: state.portfolio.cash + proceeds,
-          stocks: nextStocks,
+          cash: state.portfolio.cash - cost,
+          crypto: { ...state.portfolio.crypto, [event.symbol]: owned + event.units },
         },
-        recentLog: pushLog(state, {
-          timestamp: event.timestamp,
-          text: `Sold ${event.shares} ${event.symbol} @ ${fmt$(event.pricePerShare)}`,
-          kind: 'income',
-        }),
+        recentLog: pushLog(state, { timestamp: event.timestamp, text: `Bought ${event.units} ${event.symbol} @ ${fmt$(event.pricePerUnit)} (fee ${fmt$(event.fee)})`, kind: 'expense' }),
       };
     }
+
+    case 'CryptoSold': {
+      const proceeds = event.units * event.pricePerUnit - event.fee;
+      const owned = state.portfolio.crypto[event.symbol] ?? 0;
+      const remaining = owned - event.units;
+      const nextCrypto = { ...state.portfolio.crypto };
+      if (remaining > 0) nextCrypto[event.symbol] = remaining; else delete nextCrypto[event.symbol];
+      return {
+        ...state,
+        portfolio: { ...state.portfolio, cash: state.portfolio.cash + proceeds, crypto: nextCrypto },
+        recentLog: pushLog(state, { timestamp: event.timestamp, text: `Sold ${event.units} ${event.symbol} @ ${fmt$(event.pricePerUnit)}`, kind: 'income' }),
+      };
+    }
+
+    case 'BankDeposited':
+      return {
+        ...state,
+        portfolio: { ...state.portfolio, cash: state.portfolio.cash - event.amount, bank: state.portfolio.bank + event.amount },
+        recentLog: pushLog(state, { timestamp: event.timestamp, text: `Deposited ${fmt$(event.amount)} to bank`, kind: 'info' }),
+      };
+
+    case 'BankWithdrawn':
+      return {
+        ...state,
+        portfolio: { ...state.portfolio, cash: state.portfolio.cash + event.amount, bank: state.portfolio.bank - event.amount },
+        recentLog: pushLog(state, { timestamp: event.timestamp, text: `Withdrew ${fmt$(event.amount)} from bank`, kind: 'info' }),
+      };
+
+    case 'CarPurchased': {
+      const loans = event.loan ? [...state.loans, event.loan] : state.loans;
+      const cash = event.loan ? state.portfolio.cash - (event.price - event.loan.balance) : state.portfolio.cash - event.price;
+      const holding = {
+        id: event.carId,
+        catalogId: event.catalogId,
+        purchasePrice: event.price,
+        purchasedAt: { year: state.currentYear, month: state.currentMonth },
+        ...(event.loan ? { loanId: event.loan.id } : {}),
+      };
+      return {
+        ...state,
+        loans,
+        cars: [...state.cars, holding],
+        portfolio: { ...state.portfolio, cash },
+        recentLog: pushLog(state, { timestamp: event.timestamp, text: `Bought ${event.catalogId}${event.loan ? ' (financed)' : ''}`, kind: 'expense' }),
+      };
+    }
+
+    case 'CarSold': {
+      const car = state.cars.find(c => c.id === event.carId);
+      let cash = state.portfolio.cash + event.salePrice;
+      let loans = state.loans;
+      if (car?.loanId) {
+        const loan = state.loans.find(l => l.id === car.loanId);
+        if (loan) {
+          cash -= loan.balance; // pay off remaining loan from sale proceeds
+          loans = state.loans.filter(l => l.id !== car.loanId);
+        }
+      }
+      return {
+        ...state,
+        cars: state.cars.filter(c => c.id !== event.carId),
+        loans,
+        portfolio: { ...state.portfolio, cash },
+        recentLog: pushLog(state, { timestamp: event.timestamp, text: `Sold car for ${fmt$(event.salePrice)}`, kind: 'income' }),
+      };
+    }
+
+    case 'CarMaintenancePaid':
+      return {
+        ...state,
+        portfolio: { ...state.portfolio, cash: state.portfolio.cash - event.amount },
+      };
+
+    case 'PropertyPurchased': {
+      const loans = event.loan ? [...state.loans, event.loan] : state.loans;
+      const cash = event.loan ? state.portfolio.cash - (event.price - event.loan.balance) : state.portfolio.cash - event.price;
+      const holding = {
+        id: event.propertyId,
+        type: event.propertyType,
+        purchasePrice: event.price,
+        purchasedAt: { year: state.currentYear, month: state.currentMonth },
+        ...(event.loan ? { loanId: event.loan.id } : {}),
+      };
+      return {
+        ...state,
+        loans,
+        properties: [...state.properties, holding],
+        portfolio: { ...state.portfolio, cash },
+        recentLog: pushLog(state, { timestamp: event.timestamp, text: `Bought ${event.propertyType}${event.loan ? ' (mortgage)' : ''}`, kind: 'expense' }),
+      };
+    }
+
+    case 'PropertySold': {
+      const property = state.properties.find(p => p.id === event.propertyId);
+      let cash = state.portfolio.cash + event.salePrice;
+      let loans = state.loans;
+      if (property?.loanId) {
+        const loan = state.loans.find(l => l.id === property.loanId);
+        if (loan) {
+          cash -= loan.balance;
+          loans = state.loans.filter(l => l.id !== property.loanId);
+        }
+      }
+      return {
+        ...state,
+        properties: state.properties.filter(p => p.id !== event.propertyId),
+        loans,
+        portfolio: { ...state.portfolio, cash },
+        recentLog: pushLog(state, { timestamp: event.timestamp, text: `Sold property for ${fmt$(event.salePrice)}`, kind: 'income' }),
+      };
+    }
+
+    case 'PropertyMaintenancePaid':
+      return {
+        ...state,
+        portfolio: { ...state.portfolio, cash: state.portfolio.cash - event.amount },
+      };
+
+    case 'PropertyRentReceived':
+      return {
+        ...state,
+        portfolio: { ...state.portfolio, cash: state.portfolio.cash + event.amount },
+      };
 
     case 'GameOver':
       return {
         ...state,
         gameOver: { reason: event.reason },
-        recentLog: pushLog(state, {
-          timestamp: event.timestamp,
-          text: `GAME OVER — ${event.reason}`,
-          kind: 'gameover',
-        }),
+        recentLog: pushLog(state, { timestamp: event.timestamp, text: `GAME OVER — ${event.reason}`, kind: 'gameover' }),
       };
 
     default: {
