@@ -1,0 +1,530 @@
+{
+  "fast_food_worker": {
+    "title": "Fast-Food Worker",
+    "salaryRange": [
+      54500,
+      70500
+    ],
+    "raise": 0.04,
+    "studentLoan": {
+      "principal": 0,
+      "annualRate": 0.05,
+      "termMonths": 0
+    },
+    "fixedCosts": {
+      "food": 600,
+      "housing": 1800
+    }
+  },
+  "barista": {
+    "title": "Barista",
+    "salaryRange": [
+      54500,
+      71500
+    ],
+    "raise": 0.05,
+    "studentLoan": {
+      "principal": 0,
+      "annualRate": 0.05,
+      "termMonths": 0
+    },
+    "fixedCosts": {
+      "food": 600,
+      "housing": 1800
+    }
+  },
+  "retail_sales": {
+    "title": "Retail Sales Clerk",
+    "salaryRange": [
+      54500,
+      72500
+    ],
+    "raise": 0.05,
+    "studentLoan": {
+      "principal": 0,
+      "annualRate": 0.05,
+      "termMonths": 0
+    },
+    "fixedCosts": {
+      "food": 600,
+      "housing": 1800
+    }
+  },
+  "waiter": {
+    "title": "Restaurant Server",
+    "salaryRange": [
+      57500,
+      75500
+    ],
+    "raise": 0.07,
+    "studentLoan": {
+      "principal": 15000,
+      "annualRate": 0.05,
+      "termMonths": 120
+    },
+    "fixedCosts": {
+      "food": 600,
+      "housing": 1800
+    }
+  },
+  "customer_service_rep": {
+    "title": "Customer Service Rep",
+    "salaryRange": [
+      58000,
+      83000
+    ],
+    "raise": 0.06,
+    "studentLoan": {
+      "principal": 5000,
+      "annualRate": 0.05,
+      "termMonths": 120
+    },
+    "fixedCosts": {
+      "food": 650,
+      "housing": 1900
+    }
+  },
+  "administrative_assistant": {
+    "title": "Administrative Assistant",
+    "salaryRange": [
+      58000,
+      85000
+    ],
+    "raise": 0.06,
+    "studentLoan": {
+      "principal": 5000,
+      "annualRate": 0.05,
+      "termMonths": 120
+    },
+    "fixedCosts": {
+      "food": 650,
+      "housing": 1900
+    }
+  },
+  "construction_laborer": {
+    "title": "Construction Laborer",
+    "salaryRange": [
+      57000,
+      77000
+    ],
+    "raise": 0.05,
+    "studentLoan": {
+      "principal": 0,
+      "annualRate": 0.05,
+      "termMonths": 0
+    },
+    "fixedCosts": {
+      "food": 650,
+      "housing": 1900
+    }
+  },
+  "truck_driver": {
+    "title": "Truck Driver",
+    "salaryRange": [
+      58500,
+      86500
+    ],
+    "raise": 0.06,
+    "studentLoan": {
+      "principal": 7000,
+      "annualRate": 0.05,
+      "termMonths": 120
+    },
+    "fixedCosts": {
+      "food": 650,
+      "housing": 1900
+    }
+  },
+  "electrician": {
+    "title": "Electrician",
+    "salaryRange": [
+      61500,
+      96500
+    ],
+    "raise": 0.06,
+    "studentLoan": {
+      "principal": 10000,
+      "annualRate": 0.05,
+      "termMonths": 120
+    },
+    "fixedCosts": {
+      "food": 700,
+      "housing": 2000
+    }
+  },
+  "plumber": {
+    "title": "Plumber",
+    "salaryRange": [
+      61500,
+      95500
+    ],
+    "raise": 0.06,
+    "studentLoan": {
+      "principal": 10000,
+      "annualRate": 0.05,
+      "termMonths": 120
+    },
+    "fixedCosts": {
+      "food": 700,
+      "housing": 2000
+    }
+  },
+  "carpenter": {
+    "title": "Carpenter",
+    "salaryRange": [
+      61000,
+      93000
+    ],
+    "raise": 0.06,
+    "studentLoan": {
+      "principal": 5000,
+      "annualRate": 0.05,
+      "termMonths": 120
+    },
+    "fixedCosts": {
+      "food": 700,
+      "housing": 2000
+    }
+  },
+  "auto_mechanic": {
+    "title": "Automotive Technician",
+    "salaryRange": [
+      61500,
+      86500
+    ],
+    "raise": 0.06,
+    "studentLoan": {
+      "principal": 10000,
+      "annualRate": 0.05,
+      "termMonths": 120
+    },
+    "fixedCosts": {
+      "food": 700,
+      "housing": 2000
+    }
+  },
+  "chef": {
+    "title": "Chef",
+    "salaryRange": [
+      65500,
+      97500
+    ],
+    "raise": 0.07,
+    "studentLoan": {
+      "principal": 15000,
+      "annualRate": 0.05,
+      "termMonths": 120
+    },
+    "fixedCosts": {
+      "food": 750,
+      "housing": 2100
+    }
+  },
+  "fitness_trainer": {
+    "title": "Fitness Trainer",
+    "salaryRange": [
+      61500,
+      89500
+    ],
+    "raise": 0.08,
+    "studentLoan": {
+      "principal": 10000,
+      "annualRate": 0.05,
+      "termMonths": 120
+    },
+    "fixedCosts": {
+      "food": 700,
+      "housing": 2000
+    }
+  },
+  "graphic_designer": {
+    "title": "Graphic Designer",
+    "salaryRange": [
+      66500,
+      108500
+    ],
+    "raise": 0.07,
+    "studentLoan": {
+      "principal": 20000,
+      "annualRate": 0.05,
+      "termMonths": 120
+    },
+    "fixedCosts": {
+      "food": 750,
+      "housing": 2100
+    }
+  },
+  "ux_designer": {
+    "title": "UX Designer",
+    "salaryRange": [
+      75000,
+      140000
+    ],
+    "raise": 0.08,
+    "studentLoan": {
+      "principal": 22000,
+      "annualRate": 0.05,
+      "termMonths": 120
+    },
+    "fixedCosts": {
+      "food": 900,
+      "housing": 2400
+    }
+  },
+  "journalist": {
+    "title": "Journalist",
+    "salaryRange": [
+      67000,
+      99000
+    ],
+    "raise": 0.06,
+    "studentLoan": {
+      "principal": 25000,
+      "annualRate": 0.05,
+      "termMonths": 120
+    },
+    "fixedCosts": {
+      "food": 750,
+      "housing": 2100
+    }
+  },
+  "content_creator": {
+    "title": "Content Creator",
+    "salaryRange": [
+      67000,
+      117000
+    ],
+    "raise": 0.2,
+    "studentLoan": {
+      "principal": 25000,
+      "annualRate": 0.05,
+      "termMonths": 120
+    },
+    "fixedCosts": {
+      "food": 750,
+      "housing": 2100
+    }
+  },
+  "marketing_specialist": {
+    "title": "Marketing Specialist",
+    "salaryRange": [
+      69000,
+      119000
+    ],
+    "raise": 0.07,
+    "studentLoan": {
+      "principal": 20000,
+      "annualRate": 0.05,
+      "termMonths": 120
+    },
+    "fixedCosts": {
+      "food": 800,
+      "housing": 2200
+    }
+  },
+  "sales_manager": {
+    "title": "Sales Manager",
+    "salaryRange": [
+      85000,
+      175000
+    ],
+    "raise": 0.1,
+    "studentLoan": {
+      "principal": 15000,
+      "annualRate": 0.05,
+      "termMonths": 120
+    },
+    "fixedCosts": {
+      "food": 900,
+      "housing": 2400
+    }
+  },
+  "accountant": {
+    "title": "Accountant",
+    "salaryRange": [
+      69500,
+      124500
+    ],
+    "raise": 0.07,
+    "studentLoan": {
+      "principal": 22000,
+      "annualRate": 0.05,
+      "termMonths": 120
+    },
+    "fixedCosts": {
+      "food": 800,
+      "housing": 2200
+    }
+  },
+  "financial_analyst": {
+    "title": "Financial Analyst",
+    "salaryRange": [
+      72500,
+      127500
+    ],
+    "raise": 0.08,
+    "studentLoan": {
+      "principal": 25000,
+      "annualRate": 0.05,
+      "termMonths": 120
+    },
+    "fixedCosts": {
+      "food": 850,
+      "housing": 2300
+    }
+  },
+  "software_dev": {
+    "title": "Software Developer",
+    "salaryRange": [
+      85000,
+      150000
+    ],
+    "raise": 0.08,
+    "studentLoan": {
+      "principal": 35000,
+      "annualRate": 0.05,
+      "termMonths": 120
+    },
+    "fixedCosts": {
+      "food": 900,
+      "housing": 2400
+    }
+  },
+  "software_developer_psp": {
+    "title": "Software Developer (PSP Certified)",
+    "salaryRange": [
+      95000,
+      180000
+    ],
+    "raise": 0.08,
+    "studentLoan": {
+      "principal": 35000,
+      "annualRate": 0.06,
+      "termMonths": 120
+    },
+    "fixedCosts": {
+      "food": 800,
+      "housing": 2200
+    },
+    "usesPsp": true
+  },
+  "data_scientist": {
+    "title": "Data Scientist",
+    "salaryRange": [
+      80000,
+      145000
+    ],
+    "raise": 0.1,
+    "studentLoan": {
+      "principal": 30000,
+      "annualRate": 0.05,
+      "termMonths": 120
+    },
+    "fixedCosts": {
+      "food": 900,
+      "housing": 2400
+    }
+  },
+  "teacher_elementary": {
+    "title": "Elementary Teacher",
+    "salaryRange": [
+      58500,
+      98500
+    ],
+    "raise": 0.05,
+    "studentLoan": {
+      "principal": 22000,
+      "annualRate": 0.05,
+      "termMonths": 120
+    },
+    "fixedCosts": {
+      "food": 600,
+      "housing": 1800
+    }
+  },
+  "registered_nurse": {
+    "title": "Registered Nurse",
+    "salaryRange": [
+      70000,
+      120000
+    ],
+    "raise": 0.06,
+    "studentLoan": {
+      "principal": 25000,
+      "annualRate": 0.05,
+      "termMonths": 120
+    },
+    "fixedCosts": {
+      "food": 800,
+      "housing": 2200
+    }
+  },
+  "paramedic": {
+    "title": "Paramedic",
+    "salaryRange": [
+      62000,
+      89000
+    ],
+    "raise": 0.06,
+    "studentLoan": {
+      "principal": 12000,
+      "annualRate": 0.05,
+      "termMonths": 120
+    },
+    "fixedCosts": {
+      "food": 700,
+      "housing": 2000
+    }
+  },
+  "police_officer": {
+    "title": "Police Officer",
+    "salaryRange": [
+      64500,
+      109500
+    ],
+    "raise": 0.06,
+    "studentLoan": {
+      "principal": 10000,
+      "annualRate": 0.05,
+      "termMonths": 120
+    },
+    "fixedCosts": {
+      "food": 750,
+      "housing": 2100
+    }
+  },
+  "firefighter": {
+    "title": "Firefighter",
+    "salaryRange": [
+      64500,
+      99500
+    ],
+    "raise": 0.06,
+    "studentLoan": {
+      "principal": 10000,
+      "annualRate": 0.05,
+      "termMonths": 120
+    },
+    "fixedCosts": {
+      "food": 750,
+      "housing": 2100
+    }
+  },
+  "real_estate_agent": {
+    "title": "Real Estate Agent",
+    "salaryRange": [
+      66500,
+      111500
+    ],
+    "raise": 0.08,
+    "studentLoan": {
+      "principal": 8000,
+      "annualRate": 0.05,
+      "termMonths": 120
+    },
+    "fixedCosts": {
+      "food": 800,
+      "housing": 2200
+    }
+  }
+}

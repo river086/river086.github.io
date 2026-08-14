@@ -1,0 +1,5 @@
+{
+  "condo": { "name": "Las Vegas Condo", "basePrice": 88000, "monthlyRent": 440, "monthlyMaintenance": 73, "appreciationMultiplier": 0.6 },
+  "sf": { "name": "Single-Family Home", "basePrice": 146000, "monthlyRent": 730, "monthlyMaintenance": 122, "appreciationMultiplier": 1.0 },
+  "luxury": { "name": "Luxury Property", "basePrice": 263000, "monthlyRent": 1315, "monthlyMaintenance": 219, "appreciationMultiplier": 1.8 }
+}

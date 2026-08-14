@@ -1,0 +1,6 @@
+{
+  "BTC": { "name": "Bitcoin", "base": 0.10, "trend": 0.035, "startYear": 2009 },
+  "ETH": { "name": "Ethereum", "base": 1.00, "trend": 0.030, "startYear": 2015 },
+  "LTC": { "name": "Litecoin", "base": 0.10, "trend": 0.025, "startYear": 2013 },
+  "USDC": { "name": "USD Coin", "base": 1.00, "trend": 0.001, "startYear": 2018 }
+}
