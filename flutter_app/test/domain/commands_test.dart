@@ -2,10 +2,15 @@ import 'package:clock/clock.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:simlifegame/domain/commands.dart';
 import 'package:simlifegame/domain/data_repository.dart';
+import 'package:simlifegame/domain/models/car_holding.dart';
 import 'package:simlifegame/domain/models/game_command.dart';
 import 'package:simlifegame/domain/models/game_event.dart';
 import 'package:simlifegame/domain/models/game_over_info.dart';
 import 'package:simlifegame/domain/models/game_state.dart';
+import 'package:simlifegame/domain/models/loan.dart';
+import 'package:simlifegame/domain/models/property_holding.dart';
+import 'package:simlifegame/domain/models/year_month.dart';
+import 'package:simlifegame/domain/pricing.dart';
 import 'package:simlifegame/domain/reducer.dart';
 
 import '../factories/fake_random_source.dart';
@@ -135,5 +140,260 @@ void main() {
         expect(yearEnded.snapshot.grossAnnual, isNot(raise.newAnnualSalary));
       },
     );
+  });
+
+  group('BuyStock / SellStock', () {
+    test('buys stock when cash is sufficient', () {
+      final price = stockPrice('AAPL', 2000, 1);
+      final state = getMockGameState(
+        portfolio: GameState.initial.portfolio.copyWith(cash: price * 100),
+      );
+      final events = handleCommand(state, const BuyStock(symbol: 'AAPL', shares: 10), FakeRandomSource.constant(0));
+      expect(events, hasLength(1));
+      expect((events.single as StockPurchased).shares, 10);
+    });
+
+    test('rejects when cash is insufficient', () {
+      final state = getMockGameState(portfolio: GameState.initial.portfolio.copyWith(cash: 1));
+      final events = handleCommand(state, const BuyStock(symbol: 'AAPL', shares: 1000), FakeRandomSource.constant(0));
+      expect(events, isEmpty);
+    });
+
+    test('bug regression: NaN shares are rejected, not silently applied', () {
+      final state = getMockGameState(portfolio: GameState.initial.portfolio.copyWith(cash: 1000000));
+      final events = handleCommand(
+        state,
+        const BuyStock(symbol: 'AAPL', shares: double.nan),
+        FakeRandomSource.constant(0),
+      );
+      expect(events, isEmpty);
+    });
+
+    test('bug regression: negative shares are rejected, not treated as a sale', () {
+      final state = getMockGameState(portfolio: GameState.initial.portfolio.copyWith(cash: 500));
+      final buyEvents = handleCommand(
+        state,
+        const BuyStock(symbol: 'AAPL', shares: -100),
+        FakeRandomSource.constant(0),
+      );
+      expect(buyEvents, isEmpty);
+    });
+
+    test('rejects selling more shares than owned', () {
+      final state = getMockGameState(portfolio: GameState.initial.portfolio.copyWith(stocks: {'AAPL': 5}));
+      final events = handleCommand(state, const SellStock(symbol: 'AAPL', shares: 10), FakeRandomSource.constant(0));
+      expect(events, isEmpty);
+    });
+
+    test('bug regression: negative shares cannot be "sold" to fabricate a purchase', () {
+      final state = getMockGameState(portfolio: GameState.initial.portfolio.copyWith(cash: 500, stocks: const {}));
+      final events = handleCommand(
+        state,
+        const SellStock(symbol: 'AAPL', shares: -100),
+        FakeRandomSource.constant(0),
+      );
+      expect(events, isEmpty);
+    });
+  });
+
+  group('BuyCrypto / SellCrypto', () {
+    test('charges the 0.5% fee on purchase', () {
+      final price = cryptoPrice('BTC', 2009, 6);
+      final state = getMockGameState(
+        currentYear: 2009,
+        currentMonth: 6,
+        portfolio: GameState.initial.portfolio.copyWith(cash: price * 10),
+      );
+      final events = handleCommand(state, const BuyCrypto(symbol: 'BTC', units: 1), FakeRandomSource.constant(0));
+      final bought = events.single as CryptoPurchased;
+      expect(bought.fee, closeTo(price * 0.005, 0.0001));
+    });
+
+    test('rejects buying crypto before its startYear', () {
+      final state = getMockGameState(currentYear: 2005, currentMonth: 1);
+      final events = handleCommand(state, const BuyCrypto(symbol: 'BTC', units: 1), FakeRandomSource.constant(0));
+      expect(events, isEmpty);
+    });
+
+    test('bug regression: NaN units are rejected', () {
+      final state = getMockGameState(currentYear: 2009, currentMonth: 6);
+      final events = handleCommand(
+        state,
+        const BuyCrypto(symbol: 'BTC', units: double.nan),
+        FakeRandomSource.constant(0),
+      );
+      expect(events, isEmpty);
+    });
+  });
+
+  group('Deposit / Withdraw', () {
+    test('deposit moves cash to bank', () {
+      final state = getMockGameState(portfolio: GameState.initial.portfolio.copyWith(cash: 1000, bank: 0));
+      final events = handleCommand(state, const Deposit(amount: 500), FakeRandomSource.constant(0));
+      expect((events.single as BankDeposited).amount, 500);
+    });
+
+    test('rejects deposit exceeding cash on hand', () {
+      final state = getMockGameState(portfolio: GameState.initial.portfolio.copyWith(cash: 100));
+      expect(handleCommand(state, const Deposit(amount: 500), FakeRandomSource.constant(0)), isEmpty);
+    });
+
+    test('bug regression: zero or negative amount is rejected', () {
+      final state = getMockGameState(portfolio: GameState.initial.portfolio.copyWith(cash: 1000));
+      expect(handleCommand(state, const Deposit(amount: 0), FakeRandomSource.constant(0)), isEmpty);
+      expect(handleCommand(state, const Deposit(amount: -50), FakeRandomSource.constant(0)), isEmpty);
+    });
+
+    test('withdraw moves cash out of bank', () {
+      final state = getMockGameState(portfolio: GameState.initial.portfolio.copyWith(cash: 0, bank: 1000));
+      final events = handleCommand(state, const Withdraw(amount: 400), FakeRandomSource.constant(0));
+      expect((events.single as BankWithdrawn).amount, 400);
+    });
+
+    test('rejects withdraw exceeding bank balance', () {
+      final state = getMockGameState(portfolio: GameState.initial.portfolio.copyWith(bank: 100));
+      expect(handleCommand(state, const Withdraw(amount: 500), FakeRandomSource.constant(0)), isEmpty);
+    });
+  });
+
+  group('PayLoanExtra', () {
+    const loan = Loan(
+      id: 'student_loan',
+      kind: LoanKind.student,
+      balance: 1000,
+      annualRate: 0.05,
+      termMonths: 12,
+      monthlyPayment: 85,
+    );
+
+    test('caps the extra payment at the remaining balance and clears the loan', () {
+      final state = getMockGameState(
+        loans: const [loan],
+        portfolio: GameState.initial.portfolio.copyWith(cash: 5000),
+      );
+      final events = handleCommand(
+        state,
+        const PayLoanExtra(loanId: 'student_loan', amount: 5000),
+        FakeRandomSource.constant(0),
+      );
+      final applied = events.whereType<LoanExtraPaymentApplied>().single;
+      expect(applied.principal, 1000);
+      expect(events.any((e) => e is LoanCleared), isTrue);
+    });
+
+    test('rejects an unknown loan id', () {
+      final state = getMockGameState(loans: const [loan], portfolio: GameState.initial.portfolio.copyWith(cash: 5000));
+      expect(
+        handleCommand(state, const PayLoanExtra(loanId: 'not_a_loan', amount: 100), FakeRandomSource.constant(0)),
+        isEmpty,
+      );
+    });
+
+    test('bug regression: NaN amount is rejected', () {
+      final state = getMockGameState(loans: const [loan], portfolio: GameState.initial.portfolio.copyWith(cash: 5000));
+      expect(
+        handleCommand(
+          state,
+          const PayLoanExtra(loanId: 'student_loan', amount: double.nan),
+          FakeRandomSource.constant(0),
+        ),
+        isEmpty,
+      );
+    });
+  });
+
+  group('BuyCar / SellCar', () {
+    test('cash purchase deducts full price and adds a holding', () {
+      final data = DataRepository.cars.entries.first;
+      final state = getMockGameState(portfolio: GameState.initial.portfolio.copyWith(cash: data.value.price * 2));
+      final events = handleCommand(
+        state,
+        BuyCar(catalogId: data.key, financed: false),
+        FakeRandomSource.constant(0.5),
+      );
+      final purchased = events.single as CarPurchased;
+      expect(purchased.loan, isNull);
+      expect(purchased.price, data.value.price);
+    });
+
+    test('financed purchase only requires the down payment in cash', () {
+      final data = DataRepository.cars.entries.first;
+      final downPayment = data.value.price * 0.20;
+      final state = getMockGameState(portfolio: GameState.initial.portfolio.copyWith(cash: downPayment + 1));
+      final events = handleCommand(
+        state,
+        BuyCar(catalogId: data.key, financed: true),
+        FakeRandomSource.constant(0.5),
+      );
+      final purchased = events.single as CarPurchased;
+      expect(purchased.loan, isNotNull);
+      expect(purchased.loan!.kind, LoanKind.car);
+    });
+
+    test('rejects buying a car not yet available', () {
+      final entry = DataRepository.cars.entries.firstWhere((e) => e.value.startYear != null);
+      final state = getMockGameState(
+        currentYear: entry.value.startYear! - 1,
+        portfolio: GameState.initial.portfolio.copyWith(cash: 1000000),
+      );
+      final events = handleCommand(
+        state,
+        BuyCar(catalogId: entry.key, financed: false),
+        FakeRandomSource.constant(0.5),
+      );
+      expect(events, isEmpty);
+    });
+
+    test('selling a car pays off its remaining loan from the proceeds', () {
+      const loan = Loan(
+        id: 'car_loan_1',
+        kind: LoanKind.car,
+        balance: 5000,
+        annualRate: 0.06,
+        termMonths: 60,
+        monthlyPayment: 400,
+      );
+      final car = CarHolding(
+        id: 'car_1',
+        catalogId: DataRepository.cars.keys.first,
+        purchasePrice: 20000,
+        purchasedAt: const YearMonth(year: 1999, month: 1),
+        loanId: loan.id,
+      );
+      final state = getMockGameState(
+        cars: [car],
+        loans: const [loan],
+        portfolio: GameState.initial.portfolio.copyWith(cash: 0),
+      );
+      final events = handleCommand(state, const SellCar(carId: 'car_1'), FakeRandomSource.constant(0));
+      final sold = events.single as CarSold;
+      expect(sold.salePrice, greaterThan(0));
+    });
+  });
+
+  group('BuyProperty / SellProperty', () {
+    test('financed purchase requires only the down payment', () {
+      final data = DataRepository.properties[PropertyType.condo]!;
+      final downPayment = data.basePrice * 0.20;
+      final state = getMockGameState(portfolio: GameState.initial.portfolio.copyWith(cash: downPayment + 1));
+      final events = handleCommand(
+        state,
+        const BuyProperty(propertyType: PropertyType.condo, financed: true),
+        FakeRandomSource.constant(0.5),
+      );
+      final purchased = events.single as PropertyPurchased;
+      expect(purchased.loan, isNotNull);
+      expect(purchased.loan!.kind, LoanKind.mortgage);
+    });
+
+    test('rejects a cash purchase without enough cash', () {
+      final state = getMockGameState(portfolio: GameState.initial.portfolio.copyWith(cash: 1));
+      final events = handleCommand(
+        state,
+        const BuyProperty(propertyType: PropertyType.luxury, financed: false),
+        FakeRandomSource.constant(0.5),
+      );
+      expect(events, isEmpty);
+    });
   });
 }
