@@ -70,13 +70,76 @@ List<GameEvent> handleCommand(GameState state, GameCommand command, RandomSource
     SellCar() => _sellCar(state, command, now),
     BuyProperty() => _buyProperty(state, command, now, random),
     SellProperty() => _sellProperty(state, command, now),
-    // Land in Phase 6.
-    PspProjectCreate() => const [],
-    PspTaskAdd() => const [],
-    PspRecordTime() => const [],
-    PspRecordDefects() => const [],
-    PspConsult() => const [],
+    PspProjectCreate() => _pspProjectCreate(state, command, now),
+    PspTaskAdd() => _pspTaskAdd(state, command, now),
+    PspRecordTime() => _pspRecordTime(state, command, now),
+    PspRecordDefects() => _pspRecordDefects(state, command, now),
+    PspConsult() => _pspConsult(state, now, random),
   };
+}
+
+const _pspConsultCooldownMonths = 6;
+const _pspConsultMinProductivity = 70.0;
+const _pspConsultMinQuality = 65.0;
+const _pspConsultMinIncome = 500.0;
+const _pspConsultMaxIncome = 2000.0;
+// Bug fix: a single PspRecordTime call with an absurd `hours` value used to
+// max out productivity instantly. Cap cumulative logged hours at a
+// generous-but-bounded rate per month actually elapsed in the game, rather
+// than leaving `hours` per call unbounded.
+const _maxPspHoursPerMonth = 200.0;
+
+int _monthsPlayed(GameState state) => (state.currentYear - 2000) * 12 + (state.currentMonth - 1) + 1;
+
+List<GameEvent> _pspProjectCreate(GameState state, PspProjectCreate command, int now) {
+  if (state.pspSystem == null) return const [];
+  final name = command.name.trim().isEmpty ? 'Untitled Project' : command.name;
+  return [PspProjectCreated(projectName: name, timestamp: now)];
+}
+
+List<GameEvent> _pspTaskAdd(GameState state, PspTaskAdd command, int now) {
+  if (state.pspSystem == null) return const [];
+  if (!isValidPositiveQuantity(command.estimateHours)) return const [];
+  final title = command.title.trim().isEmpty ? 'Untitled Task' : command.title;
+  return [PspTaskAdded(title: title, estimateHours: command.estimateHours, timestamp: now)];
+}
+
+List<GameEvent> _pspRecordTime(GameState state, PspRecordTime command, int now) {
+  final psp = state.pspSystem;
+  if (psp == null) return const [];
+  if (!isValidPositiveQuantity(command.hours)) return const [];
+  final cap = _monthsPlayed(state) * _maxPspHoursPerMonth;
+  if (psp.totalHoursTracked + command.hours > cap) return const [];
+  return [PspTimeRecorded(hours: command.hours, timestamp: now)];
+}
+
+List<GameEvent> _pspRecordDefects(GameState state, PspRecordDefects command, int now) {
+  final psp = state.pspSystem;
+  if (psp == null) return const [];
+  if (command.defects < 0 || command.loc <= 0) return const [];
+  // Rolling-average defect rate: (existing + new measurement) / 2. Quality
+  // drops by defect count, bounded 0-100.
+  final newRate = (psp.defectRate + (command.defects * 1000) / command.loc) / 2;
+  final newQuality = (psp.qualityScore - command.defects).clamp(0, 100).toDouble();
+  return [
+    PspDefectsRecorded(
+      defects: command.defects,
+      loc: command.loc,
+      newDefectRate: newRate,
+      newQualityScore: newQuality,
+      timestamp: now,
+    ),
+  ];
+}
+
+List<GameEvent> _pspConsult(GameState state, int now, RandomSource random) {
+  final psp = state.pspSystem;
+  if (psp == null) return const [];
+  if (psp.monthsSinceLastConsult < _pspConsultCooldownMonths) return const [];
+  if (psp.productivityScore < _pspConsultMinProductivity) return const [];
+  if (psp.qualityScore < _pspConsultMinQuality) return const [];
+  final amount = randomInt(random, _pspConsultMinIncome, _pspConsultMaxIncome).toDouble();
+  return [PspConsultingPaid(amount: amount, timestamp: now)];
 }
 
 String _uid(String prefix, RandomSource random) {

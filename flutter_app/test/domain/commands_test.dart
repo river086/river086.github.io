@@ -396,4 +396,93 @@ void main() {
       expect(events, isEmpty);
     });
   });
+
+  group('PSP system', () {
+    GameState pspStarted() => reduce(
+          GameState.initial,
+          const GameStarted(
+            profession: 'software_developer_psp',
+            startingSalary: 120000,
+            fixedCosts: 3000,
+            initialLoans: [],
+            timestamp: 0,
+          ),
+        );
+
+    test('GameStarted initializes pspSystem when profession.usesPsp', () {
+      final state = pspStarted();
+      expect(state.pspSystem, isNotNull);
+      expect(state.pspSystem!.productivityScore, 50);
+    });
+
+    test('GameStarted leaves pspSystem null for a non-PSP profession', () {
+      final state = reduce(
+        GameState.initial,
+        const GameStarted(
+          profession: 'software_dev',
+          startingSalary: 100000,
+          fixedCosts: 3000,
+          initialLoans: [],
+          timestamp: 0,
+        ),
+      );
+      expect(state.pspSystem, isNull);
+    });
+
+    test('PspRecordTime bumps productivity', () {
+      final state = pspStarted();
+      final events = handleCommand(state, const PspRecordTime(hours: 10), FakeRandomSource.constant(0));
+      final recorded = events.single as PspTimeRecorded;
+      expect(recorded.hours, 10);
+      expect(reduce(state, recorded).pspSystem!.productivityScore, greaterThan(state.pspSystem!.productivityScore));
+    });
+
+    test('bug regression: an absurd single hours value is rejected, not applied', () {
+      final state = pspStarted();
+      // 1 month played * 200h/month cap = 200h ceiling; 10,000h in one call
+      // must be rejected outright rather than instantly maxing productivity.
+      final events = handleCommand(state, const PspRecordTime(hours: 10000), FakeRandomSource.constant(0));
+      expect(events, isEmpty);
+    });
+
+    test('PspRecordTime is a no-op on a non-PSP profession', () {
+      final state = getMockGameState(); // pspSystem is null by default
+      expect(handleCommand(state, const PspRecordTime(hours: 5), FakeRandomSource.constant(0)), isEmpty);
+    });
+
+    test('PspRecordDefects rejects negative defects or non-positive LOC', () {
+      final state = pspStarted();
+      expect(
+        handleCommand(state, const PspRecordDefects(defects: -1, loc: 1000), FakeRandomSource.constant(0)),
+        isEmpty,
+      );
+      expect(
+        handleCommand(state, const PspRecordDefects(defects: 2, loc: 0), FakeRandomSource.constant(0)),
+        isEmpty,
+      );
+    });
+
+    test('PspConsult rejected when productivity is below the threshold', () {
+      final state = pspStarted();
+      expect(handleCommand(state, const PspConsult(), FakeRandomSource.constant(0)), isEmpty);
+    });
+
+    test('PspConsult rejected when the cooldown has not elapsed', () {
+      final state = pspStarted();
+      final ready = state.copyWith(
+        pspSystem: state.pspSystem!.copyWith(productivityScore: 80, qualityScore: 70, monthsSinceLastConsult: 3),
+      );
+      expect(handleCommand(ready, const PspConsult(), FakeRandomSource.constant(0)), isEmpty);
+    });
+
+    test('PspConsult succeeds once requirements and cooldown are met', () {
+      final state = pspStarted();
+      final ready = state.copyWith(
+        pspSystem: state.pspSystem!.copyWith(productivityScore: 80, qualityScore: 70, monthsSinceLastConsult: 99),
+      );
+      final events = handleCommand(ready, const PspConsult(), FakeRandomSource.constant(0));
+      expect(events, hasLength(1));
+      expect(events.single, isA<PspConsultingPaid>());
+    });
+  });
 }
