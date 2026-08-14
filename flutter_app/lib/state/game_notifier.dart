@@ -4,11 +4,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../domain/commands.dart';
 import '../domain/models/game_command.dart';
+import '../domain/models/game_event.dart';
 import '../domain/models/game_state.dart';
 import '../domain/random_source.dart';
 import '../domain/reducer.dart';
 import '../persistence/event_store.dart';
 import 'error_notifier.dart';
+import 'realtime_timer_notifier.dart';
+import 'ui_state.dart';
 
 // Overridden in main() with a real HiveEventStore, and in tests with an
 // in-memory FakeEventStore.
@@ -56,10 +59,34 @@ class GameNotifier extends Notifier<GameState> {
       next = reduce(next, event);
     }
     state = next;
+    _applySideEffects(events);
+  }
+
+  // Mirrors game-store.ts's handleSideEffects: screen/modal transitions
+  // driven by which events a command produced.
+  void _applySideEffects(List<GameEvent> events) {
+    if (events.any((e) => e is GameStarted)) {
+      ref.read(screenProvider.notifier).set(Screen.game);
+    }
+    for (final event in events) {
+      if (event is EventCardDrawn) {
+        ref.read(modalQueueProvider.notifier).enqueue(PendingEventCardModal(event));
+      }
+      if (event is YearEnded) {
+        ref.read(modalQueueProvider.notifier).enqueue(PendingYearReviewModal(event));
+      }
+    }
+    if (events.any((e) => e is GameOver)) {
+      ref.read(realtimeTimerNotifierProvider.notifier).stop();
+    }
   }
 
   Future<void> resetGame() async {
     final store = ref.read(eventStoreProvider);
+    // Explicit stop() before anything else -- structural fix for the timer
+    // otherwise continuing to fire after "Play Again" resets game state out
+    // from under it.
+    ref.read(realtimeTimerNotifierProvider.notifier).stop();
     try {
       await store.clear();
     } catch (error, stackTrace) {
@@ -68,7 +95,19 @@ class GameNotifier extends Notifier<GameState> {
       return;
     }
     state = GameState.initial;
+    ref.read(modalQueueProvider.notifier).clear();
+    ref.read(screenProvider.notifier).set(Screen.welcome);
   }
 }
 
 final gameNotifierProvider = NotifierProvider<GameNotifier, GameState>(GameNotifier.new);
+
+// A save with a profession already chosen is always effectively on the
+// game screen, regardless of screenProvider's raw value -- this mirrors
+// the TS original's initStore() calling setScreen('game') on replay,
+// without mutating another provider's state from inside build().
+final effectiveScreenProvider = Provider<Screen>((ref) {
+  final gameState = ref.watch(gameNotifierProvider);
+  if (gameState.professionId != null) return Screen.game;
+  return ref.watch(screenProvider);
+});
